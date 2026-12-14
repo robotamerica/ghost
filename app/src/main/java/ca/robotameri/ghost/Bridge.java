@@ -236,9 +236,7 @@ public class Bridge {
             try {
                 String token = act.getSharedPreferences("ghost", 0).getString("ghtoken", "");
                 HttpURLConnection c;
-                if (token.isEmpty()) {
-                    c = open("https://github.com/" + repo + "/releases/download/nightly/ghost.apk", null, null);
-                } else {
+                {
                     HttpURLConnection meta = open("https://api.github.com/repos/" + repo + "/releases/tags/nightly", token, "application/vnd.github+json");
                     ByteArrayOutputStream bo = new ByteArrayOutputStream();
                     try (InputStream in = meta.getInputStream()) {
