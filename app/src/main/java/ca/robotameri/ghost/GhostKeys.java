@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -47,6 +48,11 @@ public class GhostKeys extends InputMethodService {
     private boolean justCorrected;
     private long lastSpaceAt;
     private SharedPreferences prefs;
+
+    @SuppressWarnings("deprecation")
+    private SharedPreferences shared() {
+        return getSharedPreferences("ghost", Context.MODE_MULTI_PROCESS);
+    }
     JSONObject cfg = new JSONObject();
     final List<String> clips = new ArrayList<>();
     private ClipboardManager cm;
@@ -84,7 +90,15 @@ public class GhostKeys extends InputMethodService {
     @Override
     public void onCreate() {
         super.onCreate();
-        prefs = getSharedPreferences("ghost", 0);
+        prefs = getSharedPreferences("ghostkeys", 0);
+        if (!prefs.contains("learned")) {
+            String old = shared().getString("learned", null);
+            if (old != null) prefs.edit().putString("learned", old).apply();
+        }
+        if (!prefs.contains("clips")) {
+            String old = shared().getString("clips", null);
+            if (old != null) prefs.edit().putString("clips", old).apply();
+        }
         loadCfg();
         worker.start();
         wk = new Handler(worker.getLooper());
@@ -153,14 +167,17 @@ public class GhostKeys extends InputMethodService {
 
     private void loadCfg() {
         try {
-            cfg = new JSONObject(prefs.getString("keys", "{}"));
+            cfg = new JSONObject(shared().getString("keys", "{}"));
         } catch (Exception e) {
             cfg = new JSONObject();
         }
-    }
-
-    private void saveCfg() {
-        prefs.edit().putString("keys", cfg.toString()).apply();
+        long f = cfg.optLong("forget", 0);
+        if (prefs != null && f > prefs.getLong("forgotAt", 0)) {
+            prefs.edit().putLong("forgotAt", f).remove("learned").apply();
+            onWorker(() -> {
+                if (dictReady) dict.clearLearned();
+            });
+        }
     }
 
     @Override
@@ -291,7 +308,7 @@ public class GhostKeys extends InputMethodService {
                 return "¯\\_(ツ)_/¯";
             case ";now":
                 try {
-                    return new JSONObject(prefs.getString("wall", "{}")).optString("now", "");
+                    return new JSONObject(shared().getString("wall", "{}")).optString("now", "");
                 } catch (Exception e) {
                     return "";
                 }
@@ -613,16 +630,15 @@ public class GhostKeys extends InputMethodService {
     }
 
     String voiceLang() {
+        long mine = prefs.getLong("voiceAt", 0), rack = cfg.optLong("voiceAt", 0);
+        if (mine > rack) return prefs.getString("voice", "en-US");
         return cfg.optString("voice", "en-US");
     }
 
     void toggleVoiceLang() {
-        try {
-            cfg.put("voice", voiceLang().startsWith("en") ? "es-MX" : "en-US");
-            saveCfg();
-        } catch (Exception ignored) {
-        }
-        view.flash("voice · " + voiceLang());
+        String v = voiceLang().startsWith("en") ? "es-MX" : "en-US";
+        prefs.edit().putString("voice", v).putLong("voiceAt", System.currentTimeMillis()).apply();
+        view.flash("voice · " + v);
     }
 
     private void voice() {
@@ -826,6 +842,6 @@ public class GhostKeys extends InputMethodService {
     }
 
     String wall() {
-        return prefs.getString("wall", null);
+        return shared().getString("wall", null);
     }
 }

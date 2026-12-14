@@ -78,6 +78,7 @@
         </service>
         <service
             android:name=".GhostKeys"
+            android:process=":keys"
             android:exported="true"
             android:label="ghost keys"
             android:permission="android.permission.BIND_INPUT_METHOD">

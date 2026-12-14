@@ -340,6 +340,11 @@ final class Dict {
         return fx == null ? null : caseLike(typed, fx);
     }
 
+    void clearLearned() {
+        learned.clear();
+        bigrams.clear();
+    }
+
     void forget(String word) {
         learned.remove(word.toLowerCase(Locale.ROOT));
         rebuild();
