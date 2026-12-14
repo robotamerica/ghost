@@ -3,6 +3,7 @@ package ca.robotameri.ghost;
 import android.app.ActivityManager;
 import android.app.ActivityOptions;
 import android.app.AlarmManager;
+import android.app.WallpaperManager;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.ComponentName;
@@ -39,6 +40,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
@@ -147,6 +150,82 @@ public class Bridge {
     @JavascriptInterface
     public void pickMedia() {
         act.runOnUiThread(act::pickMedia);
+    }
+
+    private static final String TX = "com.termux.permission.RUN_COMMAND";
+
+    @JavascriptInterface
+    public String termux(String cmd, boolean background) {
+        try {
+            act.getPackageManager().getPackageInfo("com.termux", 0);
+        } catch (Exception e) {
+            return "notermux";
+        }
+        if (act.checkSelfPermission(TX) != PackageManager.PERMISSION_GRANTED) {
+            act.runOnUiThread(() -> act.requestPermissions(new String[]{TX}, 11));
+            return "noperm";
+        }
+        try {
+            Intent i = new Intent("com.termux.RUN_COMMAND");
+            i.setClassName("com.termux", "com.termux.app.RunCommandService");
+            i.putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash");
+            i.putExtra("com.termux.RUN_COMMAND_ARGUMENTS", new String[]{"-lc", "export PATH=\"$HOME/.local/bin:$HOME/bin:$PATH\"; " + cmd});
+            i.putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home");
+            i.putExtra("com.termux.RUN_COMMAND_BACKGROUND", background);
+            i.putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0");
+            if (Build.VERSION.SDK_INT >= 26) act.startForegroundService(i);
+            else act.startService(i);
+            return "ok";
+        } catch (Exception e) {
+            return "error: " + e.getMessage();
+        }
+    }
+
+    private static void writeFile(File f, String text, boolean append) throws Exception {
+        try (FileOutputStream o = new FileOutputStream(f, append)) {
+            o.write(text.getBytes("UTF-8"));
+        }
+    }
+
+    @JavascriptInterface
+    public String writeDoc(String rel, String text, boolean append) {
+        try {
+            if (rel == null || rel.contains("..")) return "";
+            File base = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "ghost");
+            File f = new File(base, rel);
+            File dir = f.getParentFile();
+            if (dir != null && !dir.exists()) dir.mkdirs();
+            try {
+                writeFile(f, text, append);
+                return f.getAbsolutePath();
+            } catch (Exception first) {
+                String n = f.getName();
+                int dot = n.lastIndexOf('.');
+                String alt = (dot > 0 ? n.substring(0, dot) : n) + "-" + (System.currentTimeMillis() % 100000) + (dot > 0 ? n.substring(dot) : "");
+                File g = new File(dir, alt);
+                writeFile(g, text, false);
+                return g.getAbsolutePath();
+            }
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    @JavascriptInterface
+    public void setWall(String json) {
+        act.getSharedPreferences("ghost", 0).edit().putString("wall", json).apply();
+    }
+
+    @JavascriptInterface
+    public boolean pickWallpaper() {
+        Intent i = new Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER);
+        i.putExtra(WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, new ComponentName(act, GhostWallpaper.class));
+        return start(i);
+    }
+
+    @JavascriptInterface
+    public void immersive(boolean on) {
+        act.runOnUiThread(() -> act.setImmersive(on));
     }
 
     @JavascriptInterface
