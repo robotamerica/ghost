@@ -691,8 +691,11 @@ const MODS={
     const w=$('#jW',b),l=$('#jL',b);
     m.aux('open',()=>jotEd.open());
     const btn=()=>{const bt=h('button','jbtn','› jot a line');bt.type='button';press(bt,edit);w.replaceChildren(bt)};
-    const edit=()=>{const i=h('input','nowin');i.type='text';i.placeholder='what is here, now';i.setAttribute('aria-label','jot a line');w.replaceChildren(i);i.focus();
-      i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=i.value.trim();if(v)jot(v);i.value='';i.blur()}});i.addEventListener('blur',btn,{once:true})};
+    const edit=()=>{const f=h('form');f.autocomplete='off';const i=h('input','nowin');i.type='text';i.enterKeyHint='done';i.placeholder='what is here, now';i.setAttribute('aria-label','jot a line');f.append(i);w.replaceChildren(f);i.focus();
+      let done=false;const commit=()=>{if(done)return;done=true;const v=i.value.trim();if(v)jot(v);btn()};
+      f.addEventListener('submit',e=>{e.preventDefault();commit()});
+      i.addEventListener('keydown',e=>{if(e.key==='Enter'||e.keyCode===13){e.preventDefault();commit()}});
+      i.addEventListener('blur',()=>setTimeout(commit,0),{once:true})};
     const paint=()=>{const j=store.get('jots',[]).slice(-3).reverse();m.led(j.length&&ymd(new Date(j[0].ts))===ymd()?'on':'off');
       l.replaceChildren(...(j.length?j.map(x=>{const d=new Date(x.ts),r=h('button','jr');r.type='button';r.append(h('time','',pad(d.getHours())+':'+pad(d.getMinutes())),h('span','',x.t));press(r,()=>jotEd.open(ymd(d)));return r}):[h('span','dim','lines land in documents/ghost/jots')]))};
     btn();paint();on('jot',paint);on('jotFocus',()=>{rack.scrollTo({top:b.parentNode.offsetTop-10,behavior:'smooth'});edit()});
@@ -701,7 +704,7 @@ const MODS={
     b.innerHTML='<div class="screen"><div id="fN"></div><div class="rb" id="fR"></div></div>';
     const nw=$('#fN',b),rb=$('#fR',b);
     const show=()=>{const t=store.get('now','');const bt=h('button','nowl'+(t?'':' empty'),t||'// now: tap to set');bt.type='button';press(bt,edit);nw.replaceChildren(bt)};
-    const edit=()=>{const i=h('input','nowin');i.type='text';i.value=store.get('now','');i.setAttribute('aria-label','now line');nw.replaceChildren(i);i.focus();
+    const edit=()=>{const i=h('input','nowin');i.type='text';i.enterKeyHint='done';i.value=store.get('now','');i.setAttribute('aria-label','now line');nw.replaceChildren(i);i.focus();
       i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();i.blur()}});i.addEventListener('blur',()=>{store.set('now',i.value.trim());show()},{once:true})};
     const list=()=>{const t=store.get('todo',[]);
       rb.replaceChildren(...t.slice(0,5).map((x,i)=>{const bt=h('button',x.d?'done':'',(x.d?'▣ ':'▢ ')+x.t);bt.type='button';
