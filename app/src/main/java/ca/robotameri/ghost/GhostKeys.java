@@ -624,7 +624,7 @@ public class GhostKeys extends InputMethodService {
         }
         Date d = new Date();
         String day = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(d);
-        String line = "▓. " + new SimpleDateFormat("HH:mm", Locale.US).format(d) + " // " + text + "\n";
+        String line = "▓. " + new SimpleDateFormat("HH:mm:ss", Locale.US).format(d) + " // " + text + "\n";
         String p = Docs.write("jots/" + day + ".md", line, true);
         view.flash(p.isEmpty() ? "jot failed" : "jotted ▓");
     }

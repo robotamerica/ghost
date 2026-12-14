@@ -13,6 +13,12 @@ final class Docs {
     }
 
     private static void writeFile(File f, String text, boolean append) throws Exception {
+        if (append && f.isFile() && f.length() > 0) {
+            try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(f, "r")) {
+                r.seek(f.length() - 1);
+                if (r.read() != '\n') text = "\n" + text;
+            }
+        }
         try (FileOutputStream o = new FileOutputStream(f, append)) {
             o.write(text.getBytes("UTF-8"));
         }
