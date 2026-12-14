@@ -166,7 +166,7 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .fi .ft{font-size:20px;line-height:1.12;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .jbtn{display:block;width:100%;min-height:44px;font-size:24px;color:var(--sdim)}
 .jl{display:flex;flex-direction:column;gap:4px;margin-top:6px}
-.jr{display:flex;gap:8px;font-size:19px;min-width:0}
+.jr{display:flex;gap:8px;font-size:19px;min-width:0;width:100%;min-height:34px;align-items:center}
 .jr time{color:var(--acc);flex:none}
 .jr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg{font-size:19px;display:flex;flex-direction:column;gap:2px}
@@ -218,6 +218,33 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
     <div class="sug" id="sug"></div>
     <form class="pl" id="ttyF" autocomplete="off"><span class="ps" id="ps">km@ghost:~$</span><input id="cmd" type="text" enterkeyhint="go" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="command"></form>
     <div class="kr" id="kr"></div>
+  </div>
+</div>
+
+<style>
+.jta{flex:1;min-height:0;background:transparent;border:0;outline:0;resize:none;color:var(--sink);font:20px/1.3 var(--vt);padding:10px 12px;-webkit-user-select:text;user-select:text;caret-color:var(--acc)}
+.jpv{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;font-size:20px;line-height:1.3;-webkit-user-select:text;user-select:text;scrollbar-width:none}
+.jpv[hidden],.jta[hidden]{display:none}
+.jpv h3{margin:.2em 0 .5em;font:400 28px/1.1 var(--vt);color:var(--acc)}
+.jpv h4{margin:.8em 0 .3em;font:400 23px/1.1 var(--vt);color:var(--acc)}
+.jpv p{margin:.3em 0}
+.jpv ul{margin:.2em 0;padding-left:1.1em}
+.jpv blockquote{margin:.4em 0;padding-left:10px;border-left:3px solid var(--sdim);color:var(--sdim)}
+.jpv code{background:color-mix(in srgb,var(--sink) 12%,transparent);padding:0 4px}
+.jpv a{color:var(--c2)}
+.jpv .jt{display:block;margin:.15em 0}
+.jpv .jt time{color:var(--acc);margin-right:.5em}
+.jpv .empty{color:var(--sdim)}
+#jKr{overflow:visible}
+#jKr button{flex:1 1 0;min-width:0;padding:0 2px;font-size:18px}
+#jKr button.on{background:var(--acc);color:var(--scr);border-color:var(--acc)}
+</style>
+<div class="pop" id="jotp" role="dialog" aria-label="jots">
+  <div class="win">
+    <div class="tb"><i class="led" id="jLed"></i><button type="button" id="jTitle">jot://</button><span class="sp"></span><button id="jX" type="button">[x]</button></div>
+    <textarea class="jta" id="jTa" spellcheck="true" aria-label="jot file"></textarea>
+    <div class="jpv" id="jPv" hidden></div>
+    <div class="kr" id="jKr"></div>
   </div>
 </div>
 
@@ -317,7 +344,7 @@ const DEFAULT_KEYS=[
   {k:'cli',c:'c4',a:'pkg:com.termux'},{k:'web',c:'c5',a:'pkg:org.mozilla.firefox'},{k:'ai',c:'c1',a:'pkg:com.anthropic.claude'},{k:'mail',c:'c2',a:'pkg:com.google.android.gm'},
   {k:'auth',c:'c7',a:'pkg:com.google.android.apps.authenticator2'},{k:'map',c:'c3',a:'pkg:com.google.android.apps.maps'},{k:'git',c:'c6',a:'url:https://github.com/robotamerica'},{k:'cam',c:'c5',a:'pkg:com.google.android.GoogleCamera'}
 ];
-const BUILTINS=[['jot','jot a line'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings']];
+const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings']];
 const S={wifi:'android.settings.panel.action.INTERNET_CONNECTIVITY',bt:'android.settings.BLUETOOTH_SETTINGS',vol:'android.settings.panel.action.VOLUME',home:'android.settings.HOME_SETTINGS',notif:'android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS',power:'android.intent.action.POWER_USAGE_SUMMARY',storage:'android.settings.INTERNAL_STORAGE_SETTINGS',apps:'android.settings.APPLICATION_SETTINGS',about:'android.settings.DEVICE_INFO_SETTINGS',display:'android.settings.DISPLAY_SETTINGS'};
 
 const MOCK={
@@ -435,6 +462,7 @@ function run(a){
     case'focus':return focusToggle();
     case'torch':return torchToggle();
     case'settings':return nat.settings(arg);
+    case'jots':return jotEd.open();
     case'jot':if(live.jot){emit('jotFocus');return}tty.open();setTimeout(()=>{const c=$('#cmd');c.value='jot ';c.focus()},160);return;
     case'tx':return tx(arg,false);
     case'txb':return tx(arg,true);
@@ -661,11 +689,12 @@ const MODS={
   jot:{name:'jot',sizes:[1,2],mount(b,m){
     b.innerHTML='<div class="screen"><div id="jW"></div><div class="jl" id="jL"></div></div>';
     const w=$('#jW',b),l=$('#jL',b);
+    m.aux('open',()=>jotEd.open());
     const btn=()=>{const bt=h('button','jbtn','› jot a line');bt.type='button';press(bt,edit);w.replaceChildren(bt)};
     const edit=()=>{const i=h('input','nowin');i.type='text';i.placeholder='what is here, now';i.setAttribute('aria-label','jot a line');w.replaceChildren(i);i.focus();
       i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();const v=i.value.trim();if(v)jot(v);i.value='';i.blur()}});i.addEventListener('blur',btn,{once:true})};
     const paint=()=>{const j=store.get('jots',[]).slice(-3).reverse();m.led(j.length&&ymd(new Date(j[0].ts))===ymd()?'on':'off');
-      l.replaceChildren(...(j.length?j.map(x=>{const d=new Date(x.ts),r=h('div','jr');r.append(h('time','',pad(d.getHours())+':'+pad(d.getMinutes())),h('span','',x.t));return r}):[h('span','dim','lines land in documents/ghost/jots')]))};
+      l.replaceChildren(...(j.length?j.map(x=>{const d=new Date(x.ts),r=h('button','jr');r.type='button';r.append(h('time','',pad(d.getHours())+':'+pad(d.getMinutes())),h('span','',x.t));press(r,()=>jotEd.open(ymd(d)));return r}):[h('span','dim','lines land in documents/ghost/jots')]))};
     btn();paint();on('jot',paint);on('jotFocus',()=>{rack.scrollTo({top:b.parentNode.offsetTop-10,behavior:'smooth'});edit()});
   }},
   focus:{name:'focus',sizes:[1,2],mount(b,m){
@@ -863,6 +892,47 @@ function editKey(i){
   });
 }
 
+const jotEd=(()=>{
+  const el=$('#jotp'),ta=$('#jTa'),pv=$('#jPv'),led=$('#jLed'),title=$('#jTitle');
+  let day=ymd(),mode='edit',timer=0,dirty=false;
+  const rel=d=>'jots/'+d+'.md';
+  const shift=(d,n)=>{const[y,m,dd]=d.split('-').map(Number);return ymd(new Date(y,m-1,dd+n))};
+  const fromLocal=d=>{const js=store.get('jots',[]).filter(x=>ymd(new Date(x.ts))===d);if(!js.length)return'';const[y,m,dd]=d.split('-');
+    return'# '+dd+'.'+m+'.'+y+'\n\n'+js.map(x=>{const t=new Date(x.ts);return'▓. '+pad(t.getHours())+':'+pad(t.getMinutes())+' // '+x.t}).join('\n')+'\n'};
+  const load=d=>{let t=null;try{t=G&&G.readDoc?G.readDoc(rel(d)):null}catch(e){}if(t==null)t=store.get('jotDoc:'+d,null);if(t==null)t=fromLocal(d);return t};
+  const esc=x=>x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const inline=x=>esc(x).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/(^|[^*])\*([^*]+)\*/g,'$1<i>$2</i>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2">$1</a>').replace(/(^|\s)(https?:\/\/[^\s<]+)/g,'$1<a href="$2">$2</a>');
+  const render=t=>{const out=[];let list=false;const close=()=>{if(list){out.push('</ul>');list=false}};
+    for(const line of t.split('\n')){let m;
+      if(m=line.match(/^▓\.\s*(\d{1,2}:\d{2})\s*\/\/\s*(.*)$/)){close();out.push('<span class="jt"><time>'+m[1]+'</time>'+inline(m[2])+'</span>')}
+      else if(m=line.match(/^##\s+(.*)/)){close();out.push('<h4>'+inline(m[1])+'</h4>')}
+      else if(m=line.match(/^#\s+(.*)/)){close();out.push('<h3>'+inline(m[1])+'</h3>')}
+      else if(m=line.match(/^[-*]\s+(.*)/)){if(!list){out.push('<ul>');list=true}out.push('<li>'+inline(m[1])+'</li>')}
+      else if(m=line.match(/^>\s?(.*)/)){close();out.push('<blockquote>'+inline(m[1])+'</blockquote>')}
+      else if(line.trim()){close();out.push('<p>'+inline(line)+'</p>')}
+      else close()}
+    close();return out.join('')||'<p class="empty">nothing here yet. switch to edit and write.</p>'};
+  const syncJots=(d,t)=>{const[y,m,dd]=d.split('-').map(Number);const keep=store.get('jots',[]).filter(x=>ymd(new Date(x.ts))!==d);
+    for(const line of t.split('\n')){const r=line.match(/^▓\.\s*(\d{1,2}):(\d{2})\s*\/\/\s*(.*)$/);if(r&&r[3].trim())keep.push({t:r[3].trim(),ts:+new Date(y,m-1,dd,+r[1],+r[2])})}
+    keep.sort((a,b)=>a.ts-b.ts);store.set('jots',keep.slice(-300));emit('jot')};
+  const save=()=>{clearTimeout(timer);if(!dirty)return;const t=ta.value;store.set('jotDoc:'+day,t);nat.writeDoc(rel(day),t,false);syncJots(day,t);dirty=false;led.className='led'};
+  const show=()=>{const t=load(day);ta.value=t;pv.innerHTML=render(t);title.textContent='jot://'+day+(day===ymd()?' · today':'');dirty=false;led.className='led';
+    ta.hidden=mode!=='edit';pv.hidden=mode==='edit';[...$('#jKr').children].forEach(b=>b.classList.toggle('on',b.dataset.m===mode))};
+  const go=n=>{save();day=n===0?ymd():shift(day,n);show()};
+  const addLine=()=>{const d=new Date();if(mode!=='edit'){mode='edit';show()}let v=ta.value;if(!v.trim()){const[y,m,dd]=day.split('-');v='# '+dd+'.'+m+'.'+y+'\n\n'}if(!v.endsWith('\n'))v+='\n';
+    v+='▓. '+pad(d.getHours())+':'+pad(d.getMinutes())+' // ';ta.value=v;dirty=true;led.className='led blink';ta.focus();ta.setSelectionRange(v.length,v.length)};
+  ta.addEventListener('input',()=>{dirty=true;led.className='led blink';clearTimeout(timer);timer=setTimeout(save,1200)});
+  pv.addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.preventDefault();nat.url(a.getAttribute('href'))}});
+  const keys=[['<',()=>go(-1)],['today',()=>go(0)],['>',()=>go(1)],['edit',()=>{mode='edit';store.set('jotMode',mode);show();ta.focus()},'edit'],['view',()=>{save();mode='preview';store.set('jotMode',mode);show()},'preview'],['+',addLine]];
+  $('#jKr').replaceChildren(...keys.map(([t,f,m])=>{const b=h('button','',t);b.type='button';if(m)b.dataset.m=m;b.addEventListener('pointerdown',e=>e.preventDefault());b.addEventListener('click',()=>{nat.buzz();f()});return b}));
+  const close=()=>{save();ta.blur();el.classList.remove('on')};
+  $('#jX').addEventListener('click',close);title.addEventListener('click',()=>go(0));
+  el.addEventListener('click',e=>{if(e.target===el)close()});
+  on('pause',save);
+  return{open(d){if(tty.isOpen())tty.close();day=d||ymd();mode=store.get('jotMode','preview');show();el.classList.add('on')},close,isOpen:()=>el.classList.contains('on'),
+    setMode(m){mode=m;store.set('jotMode',m)}};
+})();
 const tty=(()=>{
   const el=$('#tty'),out=$('#out'),sug=$('#sug'),cmd=$('#cmd');
   const hist=store.get('hist',[]);let hi=hist.length,booted=false,results=[];
@@ -907,6 +977,7 @@ const tty=(()=>{
       print('feed: ls | add <url> | rm <n> | sync | news','e')}],
     tx:['run in termux, in a new session',a=>{if(tx(a,false))close()}],
     txb:['run in termux, in the background',a=>{if(tx(a,true))print('sent to termux: '+a,'g')}],
+    jots:['open the jot editor [yyyy-mm-dd]',a=>{close();jotEd.open(/^\d{4}-\d{2}-\d{2}$/.test(a)?a:undefined)}],
     jot:['jot a line to documents/ghost/jots',a=>{if(!a)return print('jot: what is here, now?','e');jot(a);print('▓. '+a,'g')}],
     backup:['save the rack to documents/ghost/backups',()=>{const p=backup(true);print(p?'saved '+p:'backup failed',p?'g':'e')}],
     restore:['restore the rack from a backup file',()=>{close();$('#restore').click()}],
@@ -971,8 +1042,8 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,480/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);emit('media',c.toDataURL('image/jpeg',.8))};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 
 window.onShell=(ev,arg)=>{
-  if(ev==='back'){if(menu.classList.contains('on'))closeMenu();else if(tty.isOpen())tty.close();else if(drawer.isOpen())drawer.close();else if(sheet.classList.contains('on'))closeSheet();else if(document.body.classList.contains('edit'))setEdit(false);else rack.scrollTo({top:0,behavior:'smooth'})}
-  else if(ev==='home'){closeMenu();tty.close();drawer.close();closeSheet();document.body.classList.remove('edit');rack.scrollTo({top:0,behavior:'smooth'})}
+  if(ev==='back'){if(menu.classList.contains('on'))closeMenu();else if(jotEd.isOpen())jotEd.close();else if(tty.isOpen())tty.close();else if(drawer.isOpen())drawer.close();else if(sheet.classList.contains('on'))closeSheet();else if(document.body.classList.contains('edit'))setEdit(false);else rack.scrollTo({top:0,behavior:'smooth'})}
+  else if(ev==='home'){closeMenu();if(jotEd.isOpen())jotEd.close();tty.close();drawer.close();closeSheet();document.body.classList.remove('edit');rack.scrollTo({top:0,behavior:'smooth'})}
   else if(ev==='resume'){loadApps();emit('apps');emit('resume');emit('tick');emit('notif')}
   else if(ev==='notif')emit('notif');
   else if(ev==='media')emit('media',arg);

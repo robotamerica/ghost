@@ -185,6 +185,16 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public String readDoc(String rel) {
+        return Docs.read(rel);
+    }
+
+    @JavascriptInterface
+    public String listDocs(String dir) {
+        return Docs.list(dir);
+    }
+
+    @JavascriptInterface
     public String writeDoc(String rel, String text, boolean append) {
         return Docs.write(rel, text, append);
     }
