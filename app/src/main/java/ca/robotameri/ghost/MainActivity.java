@@ -3,6 +3,7 @@ package ca.robotameri.ghost;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.PackageInstaller;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -30,6 +31,7 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
 
+    static final String INSTALL = "ca.robotameri.ghost.INSTALL";
     private static final int PICK = 7;
     private static final int MEDIA = 9;
     private static volatile MainActivity live;
@@ -242,7 +244,30 @@ public class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (intent != null && INSTALL.equals(intent.getAction())) {
+            handleInstall(intent);
+            return;
+        }
         emit("home", null);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void handleInstall(Intent i) {
+        int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, -999);
+        if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) {
+                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    startActivity(confirm);
+                } catch (Exception ignored) {
+                }
+            }
+        } else if (st == PackageInstaller.STATUS_SUCCESS) {
+            emit("update", "installed");
+        } else {
+            emit("update", "error: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+        }
     }
 
     @Override

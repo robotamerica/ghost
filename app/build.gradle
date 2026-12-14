@@ -10,8 +10,8 @@ android {
         applicationId 'ca.robotameri.ghost'
         minSdk 26
         targetSdk 34
-        versionCode 4
-        versionName '0.4'
+        versionCode = Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '0') + 100
+        versionName = '0.4.' + (System.getenv('GITHUB_RUN_NUMBER') ?: 'dev')
     }
 
     buildTypes {

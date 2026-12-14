@@ -181,7 +181,11 @@ final class Dict {
 
         int lo = lower(t);
         int scanned = 0;
-        for (int i = lo; i < sorted.length && sorted[i].startsWith(t) && scanned < 6000; i++, scanned++) {
+        for (Map.Entry<String, Integer> e : learned.entrySet()) {
+            String w = e.getKey();
+            if (w.startsWith(t) && !freq.containsKey(w) && e.getValue() >= 2) put(best, w, weight(w) - 0.04 * (w.length() - t.length()) + (w.equals(t) ? 0.6 : 0));
+        }
+        for (int i = lo; i < sorted.length && sorted[i].startsWith(t) && scanned < 2500; i++, scanned++) {
             String w = sorted[i];
             double s = weight(w) - 0.04 * (w.length() - t.length());
             if (w.equals(t)) s += 0.6;
@@ -194,11 +198,6 @@ final class Dict {
             double cap = t.length() <= 3 ? 1.0 : t.length() <= 6 ? 1.6 : 2.2;
             List<Character> keys = new ArrayList<>();
             keys.add(bt.charAt(0));
-            int[] p = POS.get(bt.charAt(0));
-            if (p != null) for (Map.Entry<Character, int[]> e : POS.entrySet()) {
-                int[] q = e.getValue();
-                if (q != p && Math.abs(q[0] - p[0]) <= 1 && Math.abs(q[1] - p[1]) <= 1) keys.add(e.getKey());
-            }
             for (char k : keys) {
                 List<String> b = buckets.get(k);
                 if (b == null) continue;
@@ -325,7 +324,6 @@ final class Dict {
             Integer bc = b.get(w);
             b.put(w, bc == null ? 1 : bc + 1);
         }
-        if (isNew) rebuild();
         return isNew;
     }
 
@@ -334,7 +332,12 @@ final class Dict {
         boolean isNew = !freq.containsKey(w) && !learned.containsKey(w);
         Integer c = learned.get(w);
         learned.put(w, Math.max(5, c == null ? 0 : c));
-        if (isNew) rebuild();
+    }
+
+    String quickFix(String typed) {
+        String t = typed.toLowerCase(Locale.ROOT);
+        String fx = fixes.get(t);
+        return fx == null ? null : caseLike(typed, fx);
     }
 
     void forget(String word) {

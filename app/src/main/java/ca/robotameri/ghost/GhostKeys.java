@@ -11,6 +11,7 @@ import android.inputmethodservice.InputMethodService;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.speech.RecognitionListener;
@@ -53,23 +54,48 @@ public class GhostKeys extends InputMethodService {
     private SpeechRecognizer sr;
     boolean listening;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final HandlerThread worker = new HandlerThread("ghost-keys");
+    private Handler wk;
+    private static final Object SUG = new Object(), SAVE = new Object();
+    private int gen;
+    private String cacheWord, cacheFix;
     private final Runnable saveLearned = () -> {
         if (prefs != null && dictReady) prefs.edit().putString("learned", dict.dumpLearned()).apply();
     };
+
+    private void onWorker(Runnable r) {
+        if (wk != null) wk.post(r);
+    }
+
+    private void learnLater(String w, String prev) {
+        if (noLearn || w == null || w.isEmpty()) return;
+        onWorker(() -> {
+            if (dictReady) dict.learn(w, prev);
+        });
+        scheduleSave();
+    }
+
+    private void scheduleSave() {
+        if (wk == null) return;
+        wk.removeCallbacksAndMessages(SAVE);
+        wk.postAtTime(saveLearned, SAVE, SystemClock.uptimeMillis() + 5000);
+    }
 
     @Override
     public void onCreate() {
         super.onCreate();
         prefs = getSharedPreferences("ghost", 0);
         loadCfg();
-        new Thread(() -> {
+        worker.start();
+        wk = new Handler(worker.getLooper());
+        wk.post(() -> {
             try (InputStream a = getAssets().open("dict/en.txt"); InputStream b = getAssets().open("dict/es.txt")) {
                 dict.load(a, b);
                 dict.loadLearned(prefs.getString("learned", null));
             } catch (Exception ignored) {
             }
             dictReady = true;
-        }).start();
+        });
         try {
             JSONArray a = new JSONArray(prefs.getString("clips", "[]"));
             for (int i = 0; i < a.length(); i++) clips.add(a.getString(i));
@@ -84,8 +110,11 @@ public class GhostKeys extends InputMethodService {
     public void onDestroy() {
         if (cm != null && clipL != null) cm.removePrimaryClipChangedListener(clipL);
         stopVoice();
-        ui.removeCallbacks(saveLearned);
-        saveLearned.run();
+        if (wk != null) {
+            wk.removeCallbacksAndMessages(SAVE);
+            wk.post(saveLearned);
+        }
+        worker.quitSafely();
         super.onDestroy();
     }
 
@@ -152,12 +181,14 @@ public class GhostKeys extends InputMethodService {
         boolean pass = text && (var == InputType.TYPE_TEXT_VARIATION_PASSWORD || var == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD || var == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)
                 || (cls == InputType.TYPE_CLASS_NUMBER && var == InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         boolean addr = text && (var == InputType.TYPE_TEXT_VARIATION_URI || var == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS || var == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS);
-        suggest = text && !pass;
+        suggest = text && !pass && cfg.optBoolean("predict", true);
         noLearn = !suggest || (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
         noCorrect = !suggest || addr || (info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0 || !cfg.optBoolean("autocorrect", true);
         word.setLength(0);
         prevWord = null;
         justCorrected = false;
+        cacheWord = null;
+        cacheFix = null;
         boolean numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME;
         if (view == null) return;
         view.start(numeric ? "sym" : "abc");
@@ -281,8 +312,9 @@ public class GhostKeys extends InputMethodService {
                 String exp = snippet(w.toLowerCase(Locale.ROOT));
                 if (exp != null && !exp.isEmpty()) out = exp;
             } else {
-                if (correct && !noCorrect && dictReady) {
-                    String fx = dict.autocorrect(w, prevWord);
+                if (correct && !noCorrect) {
+                    String fx = dictReady ? dict.quickFix(w) : null;
+                    if (fx == null && w.equals(cacheWord)) fx = cacheFix;
                     if (fx != null && !fx.equals(w)) {
                         out = fx;
                         lastOrig = w;
@@ -290,17 +322,14 @@ public class GhostKeys extends InputMethodService {
                         justCorrected = sep.equals(" ");
                     }
                 }
-                if (!noLearn && dictReady) {
-                    dict.learn(out, prevWord);
-                    ui.removeCallbacks(saveLearned);
-                    ui.postDelayed(saveLearned, 4000);
-                }
+                learnLater(out, prevWord);
                 prevWord = out;
             }
-            ic.commitText(out, 1);
         }
         word.setLength(0);
-        if (!sep.isEmpty()) ic.commitText(sep, 1);
+        cacheWord = null;
+        cacheFix = null;
+        ic.commitText(out + sep, 1);
         if (!sep.equals(" ") && !sep.isEmpty()) prevWord = null;
         updateStrip();
     }
@@ -309,9 +338,10 @@ public class GhostKeys extends InputMethodService {
         if (word.length() == 0) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.finishComposingText();
-        if (!noLearn && dictReady && word.charAt(0) != ';') dict.learn(word.toString(), prevWord);
+        if (word.charAt(0) != ';') learnLater(word.toString(), prevWord);
         prevWord = word.toString();
         word.setLength(0);
+        cacheWord = null;
     }
 
     void onDelete() {
@@ -322,9 +352,11 @@ public class GhostKeys extends InputMethodService {
             if (before != null && before.toString().equals(lastFix + " ")) {
                 ic.deleteSurroundingText(lastFix.length() + 1, 0);
                 ic.commitText(lastOrig, 1);
-                if (dictReady) dict.keep(lastOrig);
-                ui.removeCallbacks(saveLearned);
-                ui.postDelayed(saveLearned, 1000);
+                final String kept = lastOrig;
+                onWorker(() -> {
+                    if (dictReady) dict.keep(kept);
+                });
+                scheduleSave();
                 justCorrected = false;
                 view.flash("kept “" + lastOrig + "”");
                 lastFix = null;
@@ -386,18 +418,16 @@ public class GhostKeys extends InputMethodService {
     void pick(String s) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null || s == null) return;
-        String w = s;
-        ic.commitText(w, 1);
-        if (!noLearn && dictReady) {
-            dict.learn(w, prevWord);
-            if (word.length() > 0 && w.equalsIgnoreCase(word.toString())) dict.keep(w);
-            ui.removeCallbacks(saveLearned);
-            ui.postDelayed(saveLearned, 4000);
-        }
+        final String w = s;
+        ic.commitText(w + " ", 1);
+        learnLater(w, prevWord);
+        if (!noLearn && word.length() > 0 && w.equalsIgnoreCase(word.toString())) onWorker(() -> {
+            if (dictReady) dict.keep(w);
+        });
         prevWord = w;
         word.setLength(0);
+        cacheWord = null;
         justCorrected = false;
-        ic.commitText(" ", 1);
         lastSpaceAt = 0;
         autoShift();
         updateStrip();
@@ -703,46 +733,84 @@ public class GhostKeys extends InputMethodService {
     }
 
     void updateStrip() {
-        if (view == null) return;
-        if (listening) return;
-        if (!suggest || !dictReady) {
+        if (view == null || listening) return;
+        if (!suggest) {
             view.showTools();
             return;
         }
-        String w = word.toString();
+        final String w = word.toString();
+        final String prev = prevWord;
+        final int my = ++gen;
         if (w.startsWith(";")) {
             String s = snippet(w.toLowerCase(Locale.ROOT));
             view.showSugs(new String[]{"", s == null ? "" : s.length() > 24 ? s.substring(0, 24) + "…" : s, ""}, null);
             return;
         }
-        if (!w.isEmpty()) {
-            List<Dict.Sug> s = dict.suggest(w, prevWord, 4);
-            String best = null, second = null;
-            for (Dict.Sug g : s) {
-                String c = Dict.caseLike(w, g.word);
-                if (c.equals(w)) continue;
-                if (best == null) best = c;
-                else if (second == null) second = c;
-            }
-            String fx = noCorrect ? null : dict.autocorrect(w, prevWord);
-            if (fx != null && !fx.equals(w)) {
-                if (!fx.equals(best)) second = best;
-                best = fx;
-                view.showSugs(new String[]{"“" + w + "”", best, second == null ? "" : second}, new String[]{w, best, second});
+        if (w.isEmpty() && prev == null) {
+            view.showTools();
+            return;
+        }
+        if (w.isEmpty()) view.showTools();
+        if (wk == null) return;
+        final boolean correct = !noCorrect;
+        wk.removeCallbacksAndMessages(SUG);
+        wk.postAtTime(() -> {
+            if (!dictReady) return;
+            final String[] labels = new String[3], values = new String[3];
+            String fix = null;
+            boolean tools = false;
+            if (!w.isEmpty()) {
+                List<Dict.Sug> s = dict.suggest(w, prev, 4);
+                String best = null, second = null;
+                for (Dict.Sug g : s) {
+                    String c = Dict.caseLike(w, g.word);
+                    if (c.equals(w)) continue;
+                    if (best == null) best = c;
+                    else if (second == null) second = c;
+                }
+                fix = correct ? dict.autocorrect(w, prev) : null;
+                if (fix != null && !fix.equals(w)) {
+                    if (!fix.equals(best)) second = best;
+                    labels[0] = "“" + w + "”";
+                    values[0] = w;
+                    labels[1] = fix;
+                    values[1] = fix;
+                    labels[2] = second == null ? "" : second;
+                    values[2] = second;
+                } else {
+                    fix = null;
+                    labels[0] = best == null ? "" : best;
+                    values[0] = best;
+                    labels[1] = w;
+                    values[1] = w;
+                    labels[2] = second == null ? "" : second;
+                    values[2] = second;
+                }
             } else {
-                view.showSugs(new String[]{best == null ? "" : best, w, second == null ? "" : second}, new String[]{best, w, second});
+                List<String> nx = dict.next(prev, 3);
+                if (nx.isEmpty()) tools = true;
+                else {
+                    String[] a = new String[3];
+                    for (int i = 0; i < 3; i++) a[i] = i < nx.size() ? nx.get(i) : "";
+                    labels[0] = a[1];
+                    labels[1] = a[0];
+                    labels[2] = a[2];
+                    System.arraycopy(labels, 0, values, 0, 3);
+                }
             }
-            return;
-        }
-        List<String> nx = dict.next(prevWord, 3);
-        if (!nx.isEmpty()) {
-            String[] a = new String[3];
-            for (int i = 0; i < 3; i++) a[i] = i < nx.size() ? nx.get(i) : "";
-            String[] o = {a[1], a[0], a[2]};
-            view.showSugs(o, o);
-            return;
-        }
-        view.showTools();
+            final String fx = fix;
+            final boolean showTools = tools;
+            ui.post(() -> {
+                if (my != gen || view == null || listening) return;
+                if (!word.toString().equals(w)) return;
+                if (!w.isEmpty()) {
+                    cacheWord = w;
+                    cacheFix = fx;
+                }
+                if (showTools) view.showTools();
+                else view.showSugs(labels, values);
+            });
+        }, SUG, SystemClock.uptimeMillis() + 30);
     }
 
     boolean haptic() {

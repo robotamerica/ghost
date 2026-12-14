@@ -6,6 +6,8 @@ import android.app.AlarmManager;
 import android.app.WallpaperManager;
 import android.app.Notification;
 import android.app.PendingIntent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageInstaller;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -43,6 +45,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.util.List;
@@ -184,6 +187,96 @@ public class Bridge {
     @JavascriptInterface
     public String writeDoc(String rel, String text, boolean append) {
         return Docs.write(rel, text, append);
+    }
+
+    @JavascriptInterface
+    public String appInfo() {
+        try {
+            PackageInfo pi = act.getPackageManager().getPackageInfo(act.getPackageName(), 0);
+            boolean tok = !act.getSharedPreferences("ghost", 0).getString("ghtoken", "").isEmpty();
+            return "{\"version\":" + JSONObject.quote(pi.versionName) + ",\"updated\":" + pi.lastUpdateTime + ",\"token\":" + tok + "}";
+        } catch (Exception e) {
+            return "{}";
+        }
+    }
+
+    @JavascriptInterface
+    public void setUpdateToken(String t) {
+        act.getSharedPreferences("ghost", 0).edit().putString("ghtoken", t == null ? "" : t.trim()).apply();
+    }
+
+    private HttpURLConnection open(String url, String token, String accept) throws Exception {
+        String target = url;
+        for (int hop = 0; hop < 6; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(target).openConnection();
+            c.setInstanceFollowRedirects(false);
+            c.setConnectTimeout(10000);
+            c.setReadTimeout(30000);
+            c.setRequestProperty("User-Agent", "ghost-rack");
+            if (accept != null) c.setRequestProperty("Accept", accept);
+            if (token != null && !token.isEmpty() && target.startsWith("https://api.github.com/"))
+                c.setRequestProperty("Authorization", "Bearer " + token);
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            if (code >= 300 && code < 400 && loc != null) {
+                target = new URL(new URL(target), loc).toString();
+                c.disconnect();
+                continue;
+            }
+            if (code != 200) throw new Exception("http " + code);
+            return c;
+        }
+        throw new Exception("too many redirects");
+    }
+
+    @JavascriptInterface
+    public void update(final String repo) {
+        new Thread(() -> {
+            String err = null;
+            try {
+                String token = act.getSharedPreferences("ghost", 0).getString("ghtoken", "");
+                HttpURLConnection c;
+                if (token.isEmpty()) {
+                    c = open("https://github.com/" + repo + "/releases/download/nightly/ghost.apk", null, null);
+                } else {
+                    HttpURLConnection meta = open("https://api.github.com/repos/" + repo + "/releases/tags/nightly", token, "application/vnd.github+json");
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    try (InputStream in = meta.getInputStream()) {
+                        byte[] b = new byte[16384];
+                        int n;
+                        while ((n = in.read(b)) > 0) bo.write(b, 0, n);
+                    }
+                    JSONArray assets = new JSONObject(bo.toString("UTF-8")).getJSONArray("assets");
+                    String assetUrl = null;
+                    for (int i = 0; i < assets.length(); i++) {
+                        JSONObject a = assets.getJSONObject(i);
+                        if (a.optString("name").endsWith(".apk")) assetUrl = a.getString("url");
+                    }
+                    if (assetUrl == null) throw new Exception("no apk in nightly");
+                    c = open(assetUrl, token, "application/octet-stream");
+                }
+                PackageInstaller pi = act.getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                sp.setAppPackageName(act.getPackageName());
+                int id = pi.createSession(sp);
+                try (PackageInstaller.Session s = pi.openSession(id)) {
+                    try (InputStream in = c.getInputStream(); OutputStream out = s.openWrite("ghost.apk", 0, -1)) {
+                        byte[] b = new byte[65536];
+                        int n;
+                        while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                        s.fsync(out);
+                    }
+                    Intent cb = new Intent(act, MainActivity.class).setAction(MainActivity.INSTALL);
+                    int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+                    PendingIntent pend = PendingIntent.getActivity(act, 7, cb, fl);
+                    s.commit(pend.getIntentSender());
+                }
+            } catch (Exception e) {
+                err = String.valueOf(e.getMessage());
+            }
+            final String msg = err == null ? "installing" : "error: " + err;
+            act.runOnUiThread(() -> act.emit("update", msg));
+        }).start();
     }
 
     @JavascriptInterface
