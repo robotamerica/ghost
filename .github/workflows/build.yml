@@ -23,14 +23,17 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: stable signing key
+      - name: signing key
         env:
           KS: ${{ secrets.DEBUG_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS" ]; then
-            mkdir -p ~/.android
-            echo "$KS" | base64 -d > ~/.android/debug.keystore
+          if [ -z "$KS" ]; then
+            echo "::error::DEBUG_KEYSTORE_B64 secret is missing. Run: base64 -i ../ghost-signing.keystore | gh secret set DEBUG_KEYSTORE_B64 -R robotamerica/ghost"
+            exit 1
           fi
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/ghost.keystore"
+          echo "GHOST_KEYSTORE=$RUNNER_TEMP/ghost.keystore" >> "$GITHUB_ENV"
+          keytool -list -v -keystore "$RUNNER_TEMP/ghost.keystore" -storepass android | grep -E "Owner|SHA256:" | head -2
 
       - name: build
         run: gradle assembleDebug --no-daemon
@@ -41,4 +44,4 @@ jobs:
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk ghost.apk
           gh release delete nightly -y --cleanup-tag || true
-          gh release create nightly ghost.apk --title "ghost nightly" --notes "${GITHUB_SHA::7}" --prerelease
+          gh release create nightly ghost.apk --title "ghost nightly" --notes "${GITHUB_SHA::7} · signed CN=ghost" --prerelease
