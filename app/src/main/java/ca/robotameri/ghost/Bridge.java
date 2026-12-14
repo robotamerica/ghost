@@ -181,34 +181,46 @@ public class Bridge {
         }
     }
 
-    private static void writeFile(File f, String text, boolean append) throws Exception {
-        try (FileOutputStream o = new FileOutputStream(f, append)) {
-            o.write(text.getBytes("UTF-8"));
-        }
+    @JavascriptInterface
+    public String writeDoc(String rel, String text, boolean append) {
+        return Docs.write(rel, text, append);
     }
 
     @JavascriptInterface
-    public String writeDoc(String rel, String text, boolean append) {
-        try {
-            if (rel == null || rel.contains("..")) return "";
-            File base = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS), "ghost");
-            File f = new File(base, rel);
-            File dir = f.getParentFile();
-            if (dir != null && !dir.exists()) dir.mkdirs();
-            try {
-                writeFile(f, text, append);
-                return f.getAbsolutePath();
-            } catch (Exception first) {
-                String n = f.getName();
-                int dot = n.lastIndexOf('.');
-                String alt = (dot > 0 ? n.substring(0, dot) : n) + "-" + (System.currentTimeMillis() % 100000) + (dot > 0 ? n.substring(dot) : "");
-                File g = new File(dir, alt);
-                writeFile(g, text, false);
-                return g.getAbsolutePath();
-            }
-        } catch (Exception e) {
-            return "";
-        }
+    public String getKeys() {
+        return act.getSharedPreferences("ghost", 0).getString("keys", "{}");
+    }
+
+    @JavascriptInterface
+    public void setKeys(String json) {
+        act.getSharedPreferences("ghost", 0).edit().putString("keys", json).apply();
+    }
+
+    @JavascriptInterface
+    public void forgetLearned() {
+        act.getSharedPreferences("ghost", 0).edit().remove("learned").apply();
+    }
+
+    @JavascriptInterface
+    public String keysState() {
+        boolean mic = act.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED;
+        String enabled = Settings.Secure.getString(act.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS);
+        String current = Settings.Secure.getString(act.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        String me = act.getPackageName();
+        return "{\"mic\":" + mic + ",\"enabled\":" + (enabled != null && enabled.contains(me)) + ",\"current\":" + (current != null && current.contains(me)) + "}";
+    }
+
+    @JavascriptInterface
+    public void requestMic() {
+        act.runOnUiThread(() -> act.requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 12));
+    }
+
+    @JavascriptInterface
+    public void pickKeyboard() {
+        act.runOnUiThread(() -> {
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) act.getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showInputMethodPicker();
+        });
     }
 
     @JavascriptInterface
