@@ -127,6 +127,12 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .sg time{font-size:16px;color:var(--sdim)}
 .vis canvas{display:block;width:100%;aspect-ratio:200/124;image-rendering:pixelated;image-rendering:crisp-edges}
 .vis{padding:0}
+.vraw{position:absolute;inset:0;display:none;overflow:hidden}
+.vis.raw .vraw,.vis.tint .vraw{display:block}
+.vis.raw canvas,.vis.tint canvas{visibility:hidden}
+.vraw video,.vraw img{display:block;width:100%;height:100%;object-fit:cover}
+.vis.tint .vraw video,.vis.tint .vraw img{filter:contrast(1.45) brightness(1.05) url(#duo)}
+.duo{position:absolute;width:0;height:0}
 .vcap{display:flex;justify-content:space-between;font:10px var(--sk);text-transform:uppercase;color:var(--pin);opacity:.75}
 .nowl{display:block;width:100%;font-size:24px;min-height:44px;line-height:1.1}
 .nowl.empty{color:var(--sdim)}
@@ -143,6 +149,19 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .jk:active .hole{transform:scale(.8) rotate(30deg)}
 .jk span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .jk.ghosted{opacity:.4}
+.arc{display:block;width:100%;aspect-ratio:200/64;image-rendering:pixelated;image-rendering:crisp-edges}
+.lnext{font-size:28px;line-height:1.1;margin-top:6px;color:var(--acc)}
+.lrow{font-size:19px;color:var(--sdim);display:flex;gap:4px 14px;flex-wrap:wrap}
+.lrow b{font-weight:400;color:var(--sink)}
+.lscr{display:block;width:100%;text-align:left}
+.fnow{display:block;width:100%;font-size:24px;min-height:58px;line-height:1.15;padding-bottom:6px;margin-bottom:2px;border-bottom:1px dashed color-mix(in srgb,var(--sink) 25%,transparent)}
+.fnow::before{content:"› ";color:var(--acc)}
+.fi{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 0;width:100%;border-bottom:1px dashed color-mix(in srgb,var(--sink) 18%,transparent);transition:opacity .25s}
+.fi:last-child{border-bottom:0}
+.fi.read{opacity:.35}
+.fi .fs{font:9px var(--sk);color:var(--acc);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fi time{font-size:16px;color:var(--sdim);grid-row:1/3;grid-column:2;align-self:start}
+.fi .ft{font-size:20px;line-height:1.12;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .lg{font-size:19px;display:flex;flex-direction:column;gap:2px}
 .lg span:last-child{color:var(--acc)}
 </style>
@@ -320,8 +339,11 @@ const nat={
   torchState:()=>G?G.torchState():mockTorch,
   torch:on=>G?G.torch(on):(mockTorch=on,true),
   volume:d=>{if(G)return J(()=>G.volume(d),{cur:0,max:15});mockVol=Math.max(0,Math.min(15,mockVol+d));return{cur:mockVol,max:15}},
-  pickMedia:()=>G?G.pickMedia():$('#pick').click()
+  pickMedia:()=>G?G.pickMedia():$('#pick').click(),
+  fetch:url=>new Promise(res=>{if(G){const id='f'+(++fetchSeq);pending[id]=res;G.fetch(id,url);setTimeout(()=>{if(pending[id]){delete pending[id];res({ok:false,error:'timeout'})}},30000)}
+    else fetch(url).then(r=>r.text().then(t=>res({ok:r.ok,body:t}))).catch(()=>res({ok:true,body:MOCK_FEED,mock:true}))})
 };
+let fetchSeq=0;const pending={};
 
 const listeners={};
 const on=(ev,f)=>(listeners[ev]=listeners[ev]||[]).push(f);
@@ -384,6 +406,22 @@ function run(a){
     case'url':return nat.url(arg);
   }
 }
+
+const RAD=Math.PI/180,DAYMS=864e5,J1970=2440588,J2000=2451545,OBL=RAD*23.4397;
+const toJ=d=>d.valueOf()/DAYMS-.5+J1970,fromJ=j=>new Date((j+.5-J1970)*DAYMS),toDays=d=>toJ(d)-J2000;
+const sDecl=l=>Math.asin(Math.sin(OBL)*Math.sin(l)),sRA=l=>Math.atan2(Math.sin(l)*Math.cos(OBL),Math.cos(l));
+const sM=d=>RAD*(357.5291+.98560028*d),sL=m=>m+RAD*(1.9148*Math.sin(m)+.02*Math.sin(2*m)+.0003*Math.sin(3*m))+RAD*102.9372+Math.PI;
+function sunAlt(date,lat,lon){const d=toDays(date),m=sM(d),l=sL(m),dec=sDecl(l),H=RAD*(280.16+360.9856235*d)+RAD*lon-sRA(l),phi=RAD*lat;return Math.asin(Math.sin(phi)*Math.sin(dec)+Math.cos(phi)*Math.cos(dec)*Math.cos(H))/RAD}
+function sunTimes(date,lat,lon,angles){const lw=RAD*-lon,phi=RAD*lat,d=toDays(date),n=Math.round(d-.0009-lw/(2*Math.PI)),ds=.0009+lw/(2*Math.PI)+n,m=sM(ds),l=sL(m),dec=sDecl(l),Jn=J2000+ds+.0053*Math.sin(m)-.0069*Math.sin(2*l),out={noon:fromJ(Jn)};
+  for(const a of angles){const w=Math.acos((Math.sin(a*RAD)-Math.sin(phi)*Math.sin(dec))/(Math.cos(phi)*Math.cos(dec)));if(isNaN(w)){out[a]=null;continue}const a2=.0009+(w+lw)/(2*Math.PI)+n,Js=J2000+a2+.0053*Math.sin(m)-.0069*Math.sin(2*l);out[a]=[fromJ(Jn-(Js-Jn)),fromJ(Js)]}return out}
+const moonPhase=d=>(((toJ(d)-2451550.1)/29.530588853)%1+1)%1;
+const MOONS=['new','waxing crescent','first quarter','waxing gibbous','full','waning gibbous','last quarter','waning crescent'];
+const hexU32=v=>{const t=getComputedStyle(document.documentElement).getPropertyValue(v).trim().replace('#','');const n=t.length===3?t.split('').map(c=>c+c).join(''):t;return(255<<24)|(parseInt(n.slice(4,6),16)<<16)|(parseInt(n.slice(2,4),16)<<8)|parseInt(n.slice(0,2),16)};
+const hm=d=>d?pad(d.getHours())+':'+pad(d.getMinutes()):'--:--';
+const dur=ms=>{const m=Math.max(0,Math.round(ms/6e4));return m>=60?(m/60|0)+'h'+pad(m%60):m+'m'};
+const ago=t=>{const s=(Date.now()-t)/1e3;return!t?'':s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
+const DEFAULT_FEEDS=['https://robotameri.ca/feed/','https://kmnada.page/feed/','https://bearblog.dev/discover/feed/'];
+const MOCK_FEED='<?xml version="1.0"?><rss><channel><title>sample feed</title>'+[['notes from the provision ground',2],['a field guide to slow software',5],['mimeograph drums and the art of waiting',9],['cumbia at the edge of the market',20],['repairing a radio with no manual',30],['the plot does not scale',50]].map(([t,h])=>'<item><title>'+t+'</title><link>https://example.com/'+encodeURIComponent(t)+'</link><pubDate>'+new Date(Date.now()-h*36e5).toUTCString()+'</pubDate></item>').join('')+'</channel></rss>';
 
 const MODS={
   clock:{name:'chrono',sizes:[2],mount(b,m){
@@ -457,17 +495,19 @@ const MODS={
     on('notif',paint);on('resume',paint);this.fast=paint;paint();
   }},
   vision:{name:'vision',sizes:[2,1],mount(b,m){
-    b.innerHTML='<div class="screen vis"><canvas width="200" height="124" aria-label="vision panel: tap to glitch, long-press to load an image or video"></canvas></div><div class="vcap"><span id="vL">src://city</span><span id="vR">f0000</span></div>';
-    m.aux('load',()=>nat.pickMedia());
-    const cv=$('canvas',b),cx=cv.getContext('2d',{willReadFrequently:true}),W=200,H=124,N=W*H;
+    b.innerHTML='<div class="screen vis" id="vS"><canvas width="200" height="124" aria-label="vision panel: tap to glitch, long-press to load an image or video"></canvas><div class="vraw" id="vRaw"></div><svg class="duo" aria-hidden="true"><filter id="duo" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues="0 1"/><feFuncG type="table" tableValues="0 1"/><feFuncB type="table" tableValues="0 1"/></feComponentTransfer></filter></svg></div><div class="vcap"><span id="vL">src://city</span><span id="vR">f0000</span></div>';
+    const LOOKS=['dither','tint','raw'];let look=store.get('visionLook','dither');
+    const scr=$('#vS',b),raw=$('#vRaw',b),cv=$('canvas',b),cx=cv.getContext('2d',{willReadFrequently:true}),W=200,H=124,N=W*H;
     const img=cx.createImageData(W,H),px=new Uint32Array(img.data.buffer),buf=new Float32Array(N),base=new Float32Array(N);
     const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;const tc=tmp.getContext('2d',{willReadFrequently:true});
     const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
-    let wins=[],drops=[],gl=0,scan=0,cA=0,cB=0,mode='city',video=null,frame=0,still=false;
+    let wins=[],drops=[],gl=0,scan=0,cA=0,cB=0,mode='city',video=null,frame=0;
+    m.aux('load',()=>nat.pickMedia());
+    const lookBtn=m.aux(look,()=>{look=LOOKS[(LOOKS.indexOf(look)+1)%LOOKS.length];store.set('visionLook',look);applyLook();toast('vision · '+look+(mode==='city'?' · load media to see it':''))});
     const rgb=v=>{const t=getComputedStyle(document.documentElement).getPropertyValue(v).trim().replace('#','');const n=t.length===3?t.split('').map(c=>c+c).join(''):t;return(255<<24)|(parseInt(n.slice(4,6),16)<<16)|(parseInt(n.slice(2,4),16)<<8)|parseInt(n.slice(0,2),16)};
-    const colors=()=>{cA=rgb('--scr');cB=rgb('--sink')};
+    const colors=()=>{cA=rgb('--scr');cB=rgb('--sink');const ch=(c,k)=>((c>>>(k*8))&255)/255;const fs=b.querySelectorAll('#duo feComponentTransfer > *');fs.forEach((f,k)=>f.setAttribute('tableValues',ch(cA,k).toFixed(3)+' '+ch(cB,k).toFixed(3)))};
     const rnd=(s=>()=>(s=(s*1664525+1013904223)>>>0)/4294967296)(31);
-    const city=()=>{mode='city';wins=[];
+    const city=()=>{mode='city';wins=[];raw.replaceChildren();
       for(let y=0;y<H;y++)for(let x=0;x<W;x++)base[y*W+x]=.97-.3*(y/H);
       for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.hypot(x-156,y-25);if(d<9)base[y*W+x]=1;else if(d<20)base[y*W+x]=Math.min(1,base[y*W+x]+.1*(1-(d-9)/11))}
       let x=0;while(x<W){const w=5+rnd()*12|0,hh=34+rnd()*40|0;for(let yy=H-hh;yy<H;yy++)for(let xx=x;xx<Math.min(W,x+w);xx++)base[yy*W+xx]=(yy%4===1&&xx%3===1&&rnd()<.5)?.9:.4;x+=w}
@@ -482,12 +522,14 @@ const MODS={
     for(let k=0;k<70;k++)drops.push({x:Math.random()*W,y:Math.random()*H,l:3+Math.random()*5,v:2+Math.random()*2.5});
     const grab=(src,sw,sh,into)=>{const s=Math.max(W/sw,H/sh);tc.drawImage(src,(W-sw*s)/2,(H-sh*s)/2,sw*s,sh*s);const d=tc.getImageData(0,0,W,H).data;let lo=1,hi=0;
       for(let k=0;k<N;k++){const v=(d[k*4]*.299+d[k*4+1]*.587+d[k*4+2]*.114)/255;into[k]=v;if(v<lo)lo=v;if(v>hi)hi=v}const r=Math.max(.05,hi-lo);for(let k=0;k<N;k++)into[k]=(into[k]-lo)/r};
-    const loadSrc=src=>{if(video){video.pause();video.remove();video=null}
-      if(!src){city();return}
+    const dithering=()=>mode==='city'||look==='dither';
+    const loadSrc=src=>{if(video){video.pause();video=null}raw.replaceChildren();
+      if(!src){city();applyLook();return}
       if(/\.(mp4|webm|mkv|mov|3gp|m4v)$/i.test(src)||src.startsWith('data:video')||src.startsWith('blob:')&&store.get('visionType','')==='video'){
-        video=h('video');video.muted=true;video.loop=true;video.playsInline=true;video.src=src;video.style.display='none';document.body.append(video);
-        video.addEventListener('error',()=>{toast('vision: cannot read that video');city()});video.play().catch(()=>{});mode='video';$('#vL',b).textContent='src://video'}
-      else{const im=new Image();im.onload=()=>{grab(im,im.width,im.height,base);wins=[];mode='image';$('#vL',b).textContent='src://still'};im.onerror=()=>{toast('vision: cannot read that image');city()};im.src=src}};
+        video=h('video');video.muted=true;video.loop=true;video.playsInline=true;video.setAttribute('playsinline','');video.src=src;raw.append(video);
+        video.addEventListener('error',()=>{toast('vision: cannot read that video');city();applyLook()});mode='video';$('#vL',b).textContent='src://video'}
+      else{const im=h('img');im.alt='';im.onload=()=>{grab(im,im.naturalWidth,im.naturalHeight,base);wins=[];mode='image';$('#vL',b).textContent='src://still';applyLook()};im.onerror=()=>{toast('vision: cannot read that image');city();applyLook()};im.src=src;raw.append(im)}
+      applyLook()};
     const draw=()=>{
       if(mode==='video'&&video&&video.readyState>=2){grab(video,video.videoWidth,video.videoHeight,buf)}else buf.set(base);
       if(mode==='city'){for(const w of wins){if(Math.random()<.004)w.on=!w.on;if(w.on){buf[w.i]=.97;buf[w.i+1]=.97}}
@@ -496,16 +538,89 @@ const MODS={
       for(let y=0;y<H;y++){let off=0,inv=false;if(gl>0&&Math.random()<.2){off=(Math.random()*26-13)|0;inv=Math.random()<.3}
         const row=y*W,br=(y&3)*4;for(let x=0;x<W;x++){let sx=x+off;if(sx<0)sx+=W;else if(sx>=W)sx-=W;let v=buf[row+sx];if(inv)v=1-v;px[row+x]=v>B[br+(x&3)]?cB:cA}}
       if(gl>0)gl--;cx.putImageData(img,0,0);frame++;$('#vR',b).textContent='f'+String(frame%10000).padStart(4,'0')};
-    let timer=0,inView=true;
-    const loop=()=>{clearInterval(timer);const go=inView&&!document.hidden&&!reduced;if(video)go?video.play().catch(()=>{}):video.pause();if(go)timer=setInterval(draw,mode==='video'?80:110)};
-    new IntersectionObserver(e=>{inView=e[0].isIntersecting;loop()}).observe(cv);
+    let timer=0,inView=true,fc=0;
+    const loop=()=>{clearInterval(timer);const go=inView&&!document.hidden&&!reduced;if(video)go?video.play().catch(()=>{}):video.pause();
+      if(go&&dithering())timer=setInterval(draw,mode==='video'?80:110);
+      else if(go)timer=setInterval(()=>{fc++;$('#vR',b).textContent='f'+String(fc%10000).padStart(4,'0')},500)};
+    function applyLook(){const d=dithering();scr.classList.toggle('raw',!d&&look==='raw');scr.classList.toggle('tint',!d&&look==='tint');lookBtn.textContent=look;if(d)draw();loop()}
+    new IntersectionObserver(e=>{inView=e[0].isIntersecting;loop()}).observe(scr);
     document.addEventListener('visibilitychange',loop);
-    press(cv,()=>{gl=10;nat.buzz();glitch(cv);$('#vL',b).textContent='src://dive '+(Math.random()*65535|0).toString(16)},()=>nat.pickMedia());
-    colors();loadSrc(store.get('vision',null));draw();
-    on('theme',()=>{colors();draw()});
-    on('media',p=>{if(!p){toast('vision: copy failed');return}store.set('vision',p);loadSrc(p);loop();toast('vision patched')});
-    on('visionReset',()=>{store.set('vision',null);loadSrc(null);draw()});
-    setTimeout(loop,50);
+    press(scr,()=>{gl=10;nat.buzz();glitch(scr);$('#vL',b).textContent='src://dive '+(Math.random()*65535|0).toString(16)},()=>nat.pickMedia());
+    colors();loadSrc(store.get('vision',null));
+    on('theme',()=>{colors();if(dithering())draw()});
+    on('media',p=>{if(!p){toast('vision: copy failed');return}store.set('vision',p);loadSrc(p);toast('vision patched')});
+    on('visionReset',()=>{store.set('vision',null);loadSrc(null)});
+  }},
+  light:{name:'light',sizes:[2],mount(b,m){
+    b.innerHTML='<button type="button" class="screen lscr" id="lS"><canvas class="arc" width="200" height="64" aria-label="sun path today"></canvas><div class="lnext" id="lN"></div><div class="lrow" id="lA"></div><div class="lrow" id="lB"></div></button>';
+    const VIEWS=['today','tomorrow','moon'];let view=0,lastMin=-1;
+    const viewBtn=m.aux('today',()=>cycle());
+    const cv=$('canvas',b),cx=cv.getContext('2d'),W=200,H=64,img=cx.createImageData(W,H),px=new Uint32Array(img.data.buffer);
+    const loc=()=>store.get('loc',{lat:CONFIG.lat,lon:CONFIG.lon});
+    const day=off=>{const n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate()+off,12)};
+    const wins=d=>{const{lat,lon}=loc(),t=sunTimes(d,lat,lon,[-0.833,6,-4,-8]),g=k=>t[k]||[null,null];
+      return{rise:g(-0.833)[0],set:g(-0.833)[1],am:[['blue',g(-8)[0],g(-4)[0]],['golden',g(-4)[0],g(6)[0]]],pm:[['golden',g(6)[1],g(-4)[1]],['blue',g(-4)[1],g(-8)[1]]]}};
+    const B4=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
+    const draw=d0=>{const{lat,lon}=loc(),C={bg:hexU32('--scr'),ink:hexU32('--sink'),dim:hexU32('--sdim'),acc:hexU32('--acc'),blue:hexU32('--c2')};
+      const mid=new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()),yOf=a=>Math.round((H-2)-(a+30)/120*(H-4)),y0=yOf(0);
+      px.fill(C.bg);
+      const alts=[];for(let x=0;x<W;x++)alts.push(sunAlt(new Date(+mid+x/W*DAYMS),lat,lon));
+      for(let x=0;x<W;x++){const a=alts[x],band=a>=-4&&a<6?C.acc:a>=-8&&a<-4?C.blue:0;
+        for(let y=y0+1;y<H;y++)if(((x+y)&1)===0&&(x&1)===0)px[y*W+x]=C.dim;
+        if(band)for(let y=Math.max(0,y0-7);y<Math.min(H,y0+8);y++)if(B4[(y&3)*4+(x&3)]<.45)px[y*W+x]=band;
+        const y=yOf(a),c=a<-8?C.dim:C.ink;for(const yy of[y,y+1])if(yy>=0&&yy<H)px[yy*W+x]=c}
+      for(let x=0;x<W;x++)px[y0*W+x]=C.ink;
+      if(view===0){const now=new Date(),xn=Math.round((now-mid)/DAYMS*W);if(xn>=0&&xn<W){for(let y=0;y<H;y+=2)px[y*W+xn]=C.dim;const ys=yOf(alts[xn]);for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(dx*dx+dy*dy>5)continue;const X=xn+dx,Y=ys+dy;if(X>=0&&X<W&&Y>=0&&Y<H)px[Y*W+X]=C.acc}}}
+      const ph=moonPhase(d0),k=Math.cos(2*Math.PI*ph),r=7,mx=W-12,my=10;
+      for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){if(dx*dx+dy*dy>r*r)continue;const s=Math.sqrt(r*r-dy*dy),lit=ph<.5?dx>k*s:dx<-k*s;px[(my+dy)*W+mx+dx]=lit?C.ink:(((dx+dy)&1)?C.dim:C.bg)}
+      cx.putImageData(img,0,0)};
+    const span=e=>e[1]&&e[2]?hm(e[1])+'–'+hm(e[2]):'--';
+    const row=(el,parts)=>el.replaceChildren(...parts.map(([k,v])=>{const sp=h('span','',k+' ');sp.append(h('b','',v));return sp}));
+    const paint=()=>{const lN=$('#lN',b),lA=$('#lA',b),lB=$('#lB',b),now=new Date();viewBtn.textContent=VIEWS[view];
+      if(view===2){const ph=moonPhase(now),ill=Math.round((1-Math.cos(2*Math.PI*ph))/2*100),full=((.5-ph+1)%1)*29.53,nw=((1-ph)%1)*29.53,dd=n=>{const t=new Date(+now+n*DAYMS);return['sun','mon','tue','wed','thu','fri','sat'][t.getDay()]+' '+t.getDate()};
+        lN.textContent='moon · '+MOONS[Math.round(ph*8)%8]+' '+ill+'%';row(lA,[['full',dd(full)+' · '+Math.round(full)+'d']]);row(lB,[['new',dd(nw)+' · '+Math.round(nw)+'d']]);draw(now);return}
+      const d=day(view),w=wins(d);
+      if(view===0){const evs=[...w.am,...w.pm,...wins(day(1)).am].filter(e=>e[1]&&e[2]);const cur=evs.find(e=>e[1]<=now&&now<e[2]),nx=evs.find(e=>e[1]>now);
+        lN.textContent=cur?cur[0]+' now · '+dur(cur[2]-now)+' left':nx?nx[0]+' in '+dur(nx[1]-now)+' · '+hm(nx[1]):'night';m.led(cur?'blink':'on')}
+      else lN.textContent='tomorrow · '+['sun','mon','tue','wed','thu','fri','sat'][d.getDay()]+' '+d.getDate();
+      row(lA,[['rise',hm(w.rise)],['set',hm(w.set)],['day',w.rise&&w.set?dur(w.set-w.rise):'--']]);
+      row(lB,view===0?[['golden',span(w.pm[0])],['blue',span(w.pm[1])]]:[['am golden',span(w.am[1])],['pm golden',span(w.pm[0])]]);
+      draw(d)};
+    const cycle=()=>{view=(view+1)%VIEWS.length;nat.buzz();paint()};
+    press($('#lS',b),cycle);
+    this.tick=()=>{const mn=new Date().getMinutes();if(mn!==lastMin){lastMin=mn;paint()}};
+    on('theme',paint);on('loc',paint);paint();
+  }},
+  feeds:{name:'feeds',sizes:[2],mount(b,m){
+    b.innerHTML='<div class="screen"><button type="button" class="fnow" id="fdN"></button><div id="fdL"></div></div>';
+    let items=store.get('feedItems',[]),rot=0,typing=0,busy=false;const seen=new Set(store.get('feedRead',[]));
+    const saveRead=()=>store.set('feedRead',[...seen].slice(-800));
+    const syncBtn=m.aux('sync',()=>sync(true));
+    const parse=(xml,src)=>{const d=new DOMParser().parseFromString(xml,'text/xml');if(d.getElementsByTagName('parsererror').length)return[];
+      const ch=d.querySelector('channel > title')||d.querySelector('feed > title'),name=(ch?ch.textContent:new URL(src).hostname).trim();const out=[];
+      for(const it of d.querySelectorAll('item, entry')){const t=(it.querySelector('title')||{}).textContent||'';const ln=it.querySelector('link[rel=alternate]')||it.querySelector('link');
+        const link=ln?(ln.getAttribute('href')||ln.textContent||'').trim():'';const dt=it.querySelector('pubDate, published, updated');const w=dt?Date.parse(dt.textContent)||0:0;
+        if(t.trim()&&/^https?:\/\//.test(link))out.push({t:t.trim().replace(/\s+/g,' '),l:link,s:name,w})}return out};
+    const unread=()=>items.filter(i=>!seen.has(i.l));
+    const open=i=>{seen.add(i.l);saveRead();nat.url(i.l);paint()};
+    const type=()=>{const u=unread().slice(0,8),el=$('#fdN',b);clearInterval(typing);
+      if(!u.length){el.textContent=items.length?'all read · '+items.length+' in the bag':'no feeds yet · tap sync';el.onclick=null;return}
+      const i=u[rot%u.length];let k=0;el.onclick=()=>open(i);typing=setInterval(()=>{el.textContent=i.t.slice(0,++k);if(k>=i.t.length)clearInterval(typing)},28)};
+    const paint=()=>{const u=unread();m.led(u.length?'blink':'on');
+      $('#fdL',b).replaceChildren(...u.slice(0,4).map(i=>{const r=h('button','fi');r.type='button';r.append(h('span','fs',i.s),h('time','',ago(i.w)),h('span','ft',i.t));
+        press(r,()=>open(i),()=>{r.classList.add('read');seen.add(i.l);saveRead();setTimeout(paint,250)});return r}));type()};
+    async function sync(force){if(busy)return;if(!force&&Date.now()-store.get('feedAt',0)<18e5){paint();return}
+      busy=true;syncBtn.textContent='···';const feeds=store.get('feeds',DEFAULT_FEEDS);
+      const res=await Promise.all(feeds.map(u=>nat.fetch(u).then(r=>r.ok&&r.body?parse(r.body,u):[]).catch(()=>[])));
+      const map=new Map();for(const i of res.flat())if(!map.has(i.l))map.set(i.l,i);
+      const fresh=[...map.values()].sort((a,c)=>c.w-a.w).slice(0,150);
+      if(fresh.length){items=fresh;store.set('feedItems',items);store.set('feedAt',Date.now())}else if(force)toast('feeds: nothing came back');
+      busy=false;syncBtn.textContent='sync';paint()}
+    this.feedItems=()=>items;
+    setInterval(()=>{rot++;if(!document.hidden)type()},9000);
+    setInterval(()=>{if(!document.hidden)sync(false)},18e5);
+    on('resume',()=>sync(false));on('feeds',()=>sync(true));
+    paint();sync(false);
   }},
   focus:{name:'focus',sizes:[1,2],mount(b,m){
     b.innerHTML='<div class="screen"><div id="fN"></div><div class="rb" id="fR"></div></div>';
@@ -542,12 +657,15 @@ const MODS={
     paint();on('log',paint);
   }}
 };
-const DEFAULT_LAYOUT=[{id:'clock',w:2},{id:'sys',w:1},{id:'quick',w:1},{id:'media',w:2},{id:'signals',w:2},{id:'vision',w:2},{id:'focus',w:1},{id:'often',w:1},{id:'patch',w:2},{id:'log',w:1,off:true}];
+const DEFAULT_LAYOUT=[{id:'clock',w:2},{id:'sys',w:1},{id:'quick',w:1},{id:'light',w:2},{id:'signals',w:2},{id:'feeds',w:2},{id:'vision',w:2},{id:'focus',w:1},{id:'often',w:1},{id:'patch',w:2},{id:'log',w:1,off:true},{id:'media',w:2,off:true}];
 
 function grantBox(msg){const d=h('div','nosig');const bt=h('button','','patch access');bt.type='button';press(bt,()=>nat.settings(S.notif));d.append(h('span','',msg),bt);return d}
 
 const rack=$('#rack');
 let layout=store.get('layout',null);
+if(layout&&!store.get('mig021',false)){const i=layout.findIndex(x=>x.id==='media');if(i>=0)layout[i]={id:'light',w:2};else layout.push({id:'light',w:2});
+  const j=layout.findIndex(x=>x.id==='signals');layout.splice(j>=0?j+1:layout.length,0,{id:'feeds',w:2});layout.push({id:'media',w:2,off:true});store.set('layout',layout)}
+store.set('mig021',true);
 const fullLayout=()=>{let l=(layout||DEFAULT_LAYOUT).filter(x=>MODS[x.id]).map(x=>({...x}));for(const d of DEFAULT_LAYOUT)if(!l.some(x=>x.id===d.id))l.push({...d});return l};
 const saveLayout=l=>{layout=l;store.set('layout',l);build()};
 const live={};
@@ -566,7 +684,7 @@ function build(){
     mk('⏻','power off '+def.name,()=>{x.off=true;saveLayout(l);toast(def.name+' unpatched')});
     press(hd,null,()=>setEdit(!document.body.classList.contains('edit')));
     const body=h('div','mb');s.append(hd,body);rack.append(s);
-    const api={led:st=>{led.className='led'+(st==='off'?' off':st==='blink'?' blink':'')},aux:(t,f)=>{const bt=h('button','',t);bt.type='button';press(bt,f);aux.append(bt)}};
+    const api={led:st=>{led.className='led'+(st==='off'?' off':st==='blink'?' blink':'')},aux:(t,f)=>{const bt=h('button','',t);bt.type='button';press(bt,f);aux.append(bt);return bt}};
     const inst=Object.create(def);
     try{inst.mount(body,api)}catch(e){body.textContent='fault: '+e.message;api.led('off')}
     live[x.id]=inst});
@@ -713,6 +831,16 @@ const tty=(()=>{
     notif:['notification shade',()=>{close();nat.shade()}],
     neofetch:['system card',()=>{const s=nat.stats(),d=new Date();const info=[CONFIG.user+'@'+CONFIG.host,'-----------------','os      android · ghost v0.2','theme   '+theme,'apps    '+apps.length+' ('+hidden.length+' hidden)','mem     '+GiB(s.memUsed||0)+' / '+GiB(s.memTotal||0)+' GiB','disk    '+GiB(s.stoUsed||0)+' / '+GiB(s.stoTotal||0)+' GiB','battery '+(s.bat??'--')+'%  '+(s.temp||0).toFixed(1)+'°','net     '+(s.net||'--'),'uptime  '+((s.uptime||0)/36e5).toFixed(1)+'h','time    '+pad(d.getHours())+':'+pad(d.getMinutes())];
       print(LOGO.join('\n'),'nf c');for(const l of info)print(l,'nf')}],
+    light:['golden + blue hour today',()=>{const{lat,lon}=store.get('loc',{lat:CONFIG.lat,lon:CONFIG.lon});const n=new Date(),t=sunTimes(new Date(n.getFullYear(),n.getMonth(),n.getDate(),12),lat,lon,[-0.833,6,-4,-8]),g=k=>t[k]||[null,null];
+      print('loc '+lat.toFixed(3)+', '+lon.toFixed(3),'d');print('am blue   '+hm(g(-8)[0])+'–'+hm(g(-4)[0]),'c');print('am golden '+hm(g(-4)[0])+'–'+hm(g(6)[0]),'c');print('rise '+hm(g(-0.833)[0])+'  set '+hm(g(-0.833)[1]));print('pm golden '+hm(g(6)[1])+'–'+hm(g(-4)[1]),'c');print('pm blue   '+hm(g(-4)[1])+'–'+hm(g(-8)[1]),'c');print('moon '+MOONS[Math.round(moonPhase(n)*8)%8],'d')}],
+    loc:['loc <lat> <lon> | reset',a=>{if(a==='reset'){store.set('loc',null);emit('loc');return print('loc reset to config','c')}const[la,lo]=a.split(/[\s,]+/).map(Number);if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180)return print('loc: try loc 19.43 -99.13','e');store.set('loc',{lat:la,lon:lo});emit('loc');print('loc → '+la+', '+lo,'c')}],
+    feed:['feed ls | add <url> | rm <n> | sync | news',a=>{const[sub,...r]=a.split(' '),arg=r.join(' ').trim(),fs=store.get('feeds',DEFAULT_FEEDS);
+      if(!sub||sub==='ls'){fs.forEach((u,i)=>print('  '+(i+1)+'  '+u,'d'));return print(fs.length+' feeds','c')}
+      if(sub==='add'){if(!/^https?:\/\//.test(arg))return print('feed add: needs a full https:// url','e');if(fs.includes(arg))return print('already subscribed','d');fs.push(arg);store.set('feeds',fs);emit('feeds');return print('+ '+arg,'g')}
+      if(sub==='rm'){const i=parseInt(arg)-1;if(!(i>=0&&i<fs.length))return print('feed rm: give a number from feed ls','e');const[x]=fs.splice(i,1);store.set('feeds',fs);emit('feeds');return print('- '+x,'e')}
+      if(sub==='sync'){emit('feeds');return print('syncing '+fs.length+' feeds','c')}
+      if(sub==='news'){const it=store.get('feedItems',[]),rd=new Set(store.get('feedRead',[]));const u=it.filter(i=>!rd.has(i.l)).slice(0,15);u.forEach(i=>print('  '+i.s.slice(0,14).padEnd(15)+i.t,''));return print(u.length+' unread','c')}
+      print('feed: ls | add <url> | rm <n> | sync | news','e')}],
     date:['print date',()=>print(new Date().toString().toLowerCase(),'d')],
     whoami:['who',()=>print(CONFIG.user+' · '+CONFIG.mantras[Math.random()*CONFIG.mantras.length|0],'c')],
     clear:['clear the screen',()=>out.replaceChildren()],
@@ -763,6 +891,7 @@ window.onShell=(ev,arg)=>{
   else if(ev==='resume'){loadApps();emit('apps');emit('resume');emit('tick');emit('notif')}
   else if(ev==='notif')emit('notif');
   else if(ev==='media')emit('media',arg);
+  else if(ev==='fetch'){try{const o=JSON.parse(arg);const p=pending[o.id];if(p){delete pending[o.id];p(o)}}catch(e){}}
 };
 
 function boot(){

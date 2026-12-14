@@ -38,6 +38,10 @@ import android.webkit.WebView;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.List;
 
 public class Bridge {
@@ -389,6 +393,57 @@ public class Bridge {
             default:
                 return false;
         }
+    }
+
+    @JavascriptInterface
+    public void fetch(final String id, final String url) {
+        new Thread(() -> {
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", id);
+                if (!url.startsWith("https://") && !url.startsWith("http://")) throw new Exception("bad scheme");
+                String target = url;
+                HttpURLConnection c = null;
+                int code = 0;
+                for (int hop = 0; hop < 4; hop++) {
+                    c = (HttpURLConnection) new URL(target).openConnection();
+                    c.setConnectTimeout(8000);
+                    c.setReadTimeout(12000);
+                    c.setInstanceFollowRedirects(false);
+                    c.setRequestProperty("User-Agent", "ghost-rack/0.2 (rss)");
+                    c.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*");
+                    code = c.getResponseCode();
+                    if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
+                        target = new URL(new URL(target), c.getHeaderField("Location")).toString();
+                        c.disconnect();
+                        continue;
+                    }
+                    break;
+                }
+                o.put("status", code);
+                InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                if (in != null) {
+                    byte[] b = new byte[16384];
+                    int n, total = 0;
+                    while ((n = in.read(b)) > 0 && total < 1500000) {
+                        bo.write(b, 0, n);
+                        total += n;
+                    }
+                    in.close();
+                }
+                o.put("body", bo.toString("UTF-8"));
+                o.put("ok", code >= 200 && code < 300);
+            } catch (Exception e) {
+                try {
+                    o.put("ok", false);
+                    o.put("error", String.valueOf(e.getMessage()));
+                } catch (Exception ignored) {
+                }
+            }
+            final String out = o.toString();
+            act.runOnUiThread(() -> act.emit("fetch", out));
+        }).start();
     }
 
     private boolean start(Intent i) {
