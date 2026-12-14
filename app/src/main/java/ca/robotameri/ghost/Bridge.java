@@ -400,6 +400,8 @@ public class Bridge {
                 o.put("charging", st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL);
             }
             o.put("uptime", SystemClock.elapsedRealtime());
+            o.put("model", Build.MANUFACTURER + " " + Build.MODEL);
+            o.put("android", Build.VERSION.RELEASE);
 
             String net = "off";
             ConnectivityManager cm = (ConnectivityManager) act.getSystemService(Context.CONNECTIVITY_SERVICE);

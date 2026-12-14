@@ -200,6 +200,25 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .out div{animation:ln .2s steps(3) both}
 @keyframes ln{from{opacity:0;transform:translateX(-8px)}}
 .out .nf{white-space:pre;font-size:18px;line-height:1.05;overflow-x:auto}
+.nf{display:flex;gap:14px;align-items:flex-start;margin:6px 0 2px;white-space:normal}
+.nfg{width:80px;height:88px;image-rendering:pixelated;image-rendering:crisp-edges;flex:none;cursor:pointer;touch-action:manipulation}
+.nfi{flex:1;min-width:0;font-size:18px;line-height:1.18}
+.nft{color:var(--acc);margin-bottom:2px}
+.nft em{font-style:normal;color:var(--sink)}
+.nfl{color:var(--sdim);overflow:hidden;white-space:nowrap}
+.nfr{display:flex;gap:8px;white-space:nowrap;min-width:0}
+.nfr b{font-weight:400;color:var(--acc);width:4.4em;flex:none}
+.nfr span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.bar{display:inline-block;width:64px;height:9px;margin-right:6px;background:color-mix(in srgb,var(--sink) 15%,transparent);vertical-align:0}
+.bar i{display:block;height:100%;background:var(--sink)}
+.bar.hot i{background:var(--acc)}
+.sw{display:flex;gap:4px;margin:8px 0 2px}
+.sw i{width:24px;height:14px;background:var(--c)}
+.gm{flex:1;min-height:0;position:relative;background:var(--scr);touch-action:none;overflow:hidden}
+.gm[hidden]{display:none}
+.gm canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+.ghud{position:absolute;top:6px;left:10px;right:10px;display:flex;justify-content:space-between;font-size:18px;color:var(--acc);pointer-events:none}
+.gmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:24px;line-height:1.2;color:var(--sink);pointer-events:none;white-space:pre-line;text-shadow:0 0 8px var(--scr)}
 .out .c{color:var(--acc)}.out .d{color:var(--sdim)}.out .e{color:var(--c6)}.out .g{color:var(--c4)}
 .sug{max-height:36%;overflow-y:auto;border-top:1px dashed var(--sdim);scrollbar-width:none}
 .sug:empty{display:none}
@@ -217,6 +236,7 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
   <div class="win">
     <div class="tb"><i class="led blink"></i><span>tty0 · ghost shell</span><span class="sp"></span><button id="ttyX" type="button">[x]</button></div>
     <div class="out" id="out"></div>
+    <div class="gm" id="gm" hidden><canvas id="gmc"></canvas><div class="ghud" id="ghud"></div><div class="gmsg" id="gmsg"></div></div>
     <div class="sug" id="sug"></div>
     <form class="pl" id="ttyF" autocomplete="off"><span class="ps" id="ps">km@ghost:~$</span><input id="cmd" type="text" enterkeyhint="go" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="command"></form>
     <div class="kr" id="kr"></div>
@@ -339,7 +359,24 @@ const CONFIG={
   search:'https://duckduckgo.com/?q=',
   ask:'https://claude.ai/new?q='
 };
-const LOGO=['  ▄▀▀▀▀▀▄ ','▄▀ ▄   ▄ ▀▄','█  ▀   ▀  █','█    ▄    █','█▄▀▄▀▄▀▄▀▄█'];
+const GB=['......XXXX......','....XXXXXXXX....','...XXXXXXXXXX...','..XXXXXXXXXXXX..','..XXXXXXXXXXXX..','..XXXXXXXXXXXX..','.XXXXXXXXXXXXXX.','XXXXXXXXXXXXXXXX','XX.XXXXXXXXXX.XX','...XXXXXXXXXX...','..XXXXXXXXXXXX..','..XXXXXXXXXXXXX.','.XXXXXXXXXXXXXX.'];
+const HEM=[['.XXXXXXXXXXXXXX.','.XX.XXXX.XXX.XX.','.X...XX...X...X.'],['.XXXXXXXXXXXXXX.','..XXX.XXX.XXXX..','..X...X...X..X..']];
+function drawGhost(c,ox,oy,p,t,fill,dark,boo){
+  t=Math.max(0,t||0);
+  const wave=Math.floor(t*1.3)%2,rows=GB.slice();
+  if(wave){rows[6]='XXXXXXXXXXXXXXXX';rows[7]='.XXXXXXXXXXXXXX.';rows[8]='..XXXXXXXXXXXX..'}
+  const all=rows.concat(HEM[Math.floor(t*4)%2]);c.fillStyle=fill;
+  for(let y=0;y<all.length;y++){const r=all[y];for(let x=0;x<16;x++)if(r[x]==='X')c.fillRect(ox+x*p,oy+y*p,p,p)}
+  c.fillStyle=dark;const blink=(t%3.7)>3.55,look=[0,0,1,1,0,-1,-1,0][Math.floor(t*.8)%8];
+  for(const ex of[5,9]){if(blink)c.fillRect(ox+(ex+look)*p,oy+5*p,2*p,p);else c.fillRect(ox+(ex+look)*p,oy+3*p+p,2*p,2*p)}
+  if(boo)c.fillRect(ox+7*p,oy+8*p,2*p,2*p)}
+const sprites=new Set();let spriteRaf=0,spriteLast=0;
+function ghostCanvas(scale){const c=document.createElement('canvas');c.width=20;c.height=22;c.className='nfg';c.style.width=(20*scale)+'px';c.style.height=(22*scale)+'px';c._t0=performance.now();sprites.add(c);if(!spriteRaf)spriteRaf=requestAnimationFrame(spriteLoop);return c}
+function spriteLoop(ts){spriteRaf=0;if(ts-spriteLast>70){spriteLast=ts;const fill=cssv('--acc'),dark=cssv('--scr'),dim=cssv('--sdim');
+  for(const c of sprites){if(!c.isConnected){sprites.delete(c);continue}const x=c.getContext('2d'),t=Math.max(0,(ts-c._t0)/1000),bob=Math.round(Math.sin(t*2.2)*1.4);
+    x.clearRect(0,0,20,22);x.fillStyle=dim;const sw=bob<0?8:bob>0?12:10;x.fillRect(10-sw/2,21,sw,1);drawGhost(x,2,2+bob,1,t,fill,dark,c._boo&&c._boo>ts)}}
+  if(sprites.size)spriteRaf=requestAnimationFrame(spriteLoop)}
+const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const THEMES=['wada310','onedark','phosphor'];
 const JACKS=['c1','c2','c3','c4','c5','c6','c7'];
 const DEFAULT_KEYS=[
@@ -944,6 +981,46 @@ const tty=(()=>{
   const el=$('#tty'),out=$('#out'),sug=$('#sug'),cmd=$('#cmd');
   const hist=store.get('hist',[]);let hi=hist.length,booted=false,results=[];
   const print=(t,c)=>{const d=h('div',c||'',t);out.append(d);while(out.children.length>300)out.firstChild.remove();out.scrollTop=out.scrollHeight;return d};
+  const printNode=(n,c)=>{const d=h('div',c||'');d.append(n);out.append(d);while(out.children.length>300)out.firstChild.remove();out.scrollTop=out.scrollHeight;return d};
+  const nextLight=()=>{const{lat,lon}=store.get('loc',{lat:CONFIG.lat,lon:CONFIG.lon}),n=new Date(),evs=[];
+    for(const off of[0,1]){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()+off,12),t=sunTimes(d,lat,lon,[6,-4,-8]),g=k=>t[k]||[null,null];
+      evs.push(['blue',g(-8)[0],g(-4)[0]],['golden',g(-4)[0],g(6)[0]],['golden',g(6)[1],g(-4)[1]],['blue',g(-4)[1],g(-8)[1]])}
+    const ok=evs.filter(e=>e[1]&&e[2]),cur=ok.find(e=>e[1]<=n&&n<e[2]),nx=ok.find(e=>e[1]>n);
+    return cur?cur[0]+' now · '+dur(cur[2]-n)+' left':nx?nx[0]+' in '+dur(nx[1]-n):'--'};
+  const game=(()=>{
+    const gm=$('#gm'),cv=$('#gmc'),cx=cv.getContext('2d'),hud=$('#ghud'),msg=$('#gmsg'),pl=$('#ttyF'),kr=$('#kr');
+    let W=96,H=160,raf=0,last=0,on=false,st=null,C={};
+    const reset=()=>{st={x:W/2-8,tx:W/2-8,items:[],score:0,lives:3,t:0,spawn:.6,over:false,boo:0,hi:store.get('boohi',0),flash:0};msg.textContent='catch glyphs · dodge bugs\ndrag to float';setTimeout(()=>{if(st&&!st.over&&msg.textContent.startsWith('catch'))msg.textContent=''},1800)};
+    const size=()=>{const r=gm.getBoundingClientRect();W=96;H=Math.max(100,Math.round(r.height/Math.max(1,r.width)*96));cv.width=W;cv.height=H};
+    const end=()=>{st.over=true;const best=st.score>st.hi;if(best)store.set('boohi',st.score);msg.textContent='game over\nscore '+st.score+(best?'\nnew high score':'')+'\n\ntap to haunt again'};
+    const step=dt=>{if(st.over)return;st.t+=dt;st.x+=(st.tx-st.x)*Math.min(1,dt*12);st.x=Math.max(0,Math.min(W-16,st.x));
+      const lvl=1+st.score/30;st.spawn-=dt;
+      if(st.spawn<=0){st.spawn=Math.max(.22,.85-st.score*.007);const r=Math.random(),bugP=Math.min(.38,.14+st.score*.004);
+        st.items.push({x:2+Math.random()*(W-10),y:-6,vy:(16+Math.random()*12)*lvl,k:r<.1?'gold':r<.1+bugP?'bug':'good',g:Math.random()*4|0})}
+      const gx=st.x,gy=H-21;
+      for(const it of st.items){it.y+=it.vy*dt;const s=it.k==='gold'?5:it.k==='bug'?5:3;
+        if(!it.dead&&it.y+s>gy+3&&it.y<gy+15&&it.x+s>gx+2&&it.x<gx+14){it.dead=true;
+          if(it.k==='bug'){st.lives--;st.boo=.7;st.flash=.25;nat.buzz();if(st.lives<=0)end()}else{st.score+=it.k==='gold'?5:1;if(it.k==='gold')nat.buzz()}}
+        if(it.y>H)it.dead=true}
+      st.items=st.items.filter(i=>!i.dead);st.boo=Math.max(0,st.boo-dt);st.flash=Math.max(0,st.flash-dt);
+      hud.replaceChildren(h('span','','score '+st.score),h('span','','♥'.repeat(Math.max(0,st.lives))),h('span','','hi '+Math.max(st.hi,st.score)))};
+    const draw=()=>{cx.fillStyle=st.flash>0?C.bug:C.scr;cx.fillRect(0,0,W,H);
+      cx.fillStyle=C.dim;for(let i=0;i<14;i++){const x=(i*37+Math.floor(st.t*20)*13)%W,y=(i*53+Math.floor(st.t*30)*7)%H;cx.fillRect(x,y,1,1)}
+      for(const it of st.items){const x=Math.round(it.x),y=Math.round(it.y);
+        if(it.k==='good'){cx.fillStyle=C.ink;cx.fillRect(x,y,3,3);cx.fillStyle=C.scr;cx.fillRect(x+(it.g&1)*2,y+(it.g>>1)*2,1,1)}
+        else if(it.k==='gold'){cx.fillStyle=C.acc;cx.fillRect(x+1,y,3,5);cx.fillRect(x,y+1,5,3)}
+        else{cx.fillStyle=C.bug;for(let k=0;k<5;k++){cx.fillRect(x+k,y+k,1,1);cx.fillRect(x+4-k,y+k,1,1)}}}
+      cx.fillStyle=C.dim;cx.fillRect(0,H-3,W,1);
+      drawGhost(cx,Math.round(st.x),H-21+Math.round(Math.sin(st.t*6)),1,st.t,st.boo>0&&Math.floor(st.t*12)%2?C.bug:C.acc,C.scr,st.boo>0)};
+    const frame=ts=>{if(!on)return;const dt=Math.min(.05,(ts-(last||ts))/1000);last=ts;step(dt);draw();raf=requestAnimationFrame(frame)};
+    const aim=e=>{const r=cv.getBoundingClientRect();st.tx=(e.clientX-r.left)/r.width*W-8};
+    gm.addEventListener('pointerdown',e=>{if(!on)return;if(st.over){reset();return}aim(e)});
+    gm.addEventListener('pointermove',e=>{if(on&&!st.over&&(e.buttons||e.pointerType==='touch'))aim(e)});
+    return{start(){if(on)return;cmd.blur();out.hidden=true;sug.replaceChildren();pl.style.display='none';kr.style.display='none';gm.hidden=false;
+        C={scr:cssv('--scr'),ink:cssv('--sink'),dim:cssv('--sdim'),acc:cssv('--acc'),bug:cssv('--c6')||'#e86671'};size();reset();on=true;last=0;raf=requestAnimationFrame(frame)},
+      stop(){if(!on)return;on=false;cancelAnimationFrame(raf);gm.hidden=true;out.hidden=false;pl.style.display='';kr.style.display='';
+        print('glyph harvest · score '+st.score+' · hi '+Math.max(st.hi,st.score),'c');out.scrollTop=out.scrollHeight},
+      isOn:()=>on}})();
   const fuzz=(l,s)=>{l=l.toLowerCase();const i=l.indexOf(s);if(i===0)return 100-l.length;if(i>0)return 60-i;let j=0;for(const ch of l)if(ch===s[j])j++;return j===s.length?20:-1};
   const findApps=(s,n=6)=>s?visibleApps().map(a=>({a,sc:fuzz(a.label,s)+Math.min(30,(uses[a.pkg]||0)*2)})).filter(x=>x.sc>=0).sort((x,y)=>y.sc-x.sc).slice(0,n).map(x=>x.a):[];
   const one=s=>findApps(s.toLowerCase(),1)[0];
@@ -970,40 +1047,30 @@ const tty=(()=>{
     torch:['flashlight',()=>{const s=torchToggle();print('torch '+(s?'on':'off'),'c')}],
     vol:['vol up|down',a=>{const v=nat.volume(a==='down'?-1:1);print('vol '+v.cur+'/'+v.max,'c')}],
     notif:['notification shade',()=>{close();nat.shade()}],
-    neofetch:['system card',()=>{const s=nat.stats(),d=new Date();const info=[CONFIG.user+'@'+CONFIG.host,'-----------------','os      android · ghost v0.3','theme   '+theme,'apps    '+apps.length+' ('+hidden.length+' hidden)','mem     '+GiB(s.memUsed||0)+' / '+GiB(s.memTotal||0)+' GiB','disk    '+GiB(s.stoUsed||0)+' / '+GiB(s.stoTotal||0)+' GiB','battery '+(s.bat??'--')+'%  '+(s.temp||0).toFixed(1)+'°','net     '+(s.net||'--'),'uptime  '+((s.uptime||0)/36e5).toFixed(1)+'h','time    '+pad(d.getHours())+':'+pad(d.getMinutes())];
-      print(LOGO.join('\n'),'nf c');for(const l of info)print(l,'nf')}],
-    light:['golden + blue hour today',()=>{const{lat,lon}=store.get('loc',{lat:CONFIG.lat,lon:CONFIG.lon});const n=new Date(),t=sunTimes(new Date(n.getFullYear(),n.getMonth(),n.getDate(),12),lat,lon,[-0.833,6,-4,-8]),g=k=>t[k]||[null,null];
-      print('loc '+lat.toFixed(3)+', '+lon.toFixed(3),'d');print('am blue   '+hm(g(-8)[0])+'–'+hm(g(-4)[0]),'c');print('am golden '+hm(g(-4)[0])+'–'+hm(g(6)[0]),'c');print('rise '+hm(g(-0.833)[0])+'  set '+hm(g(-0.833)[1]));print('pm golden '+hm(g(6)[1])+'–'+hm(g(-4)[1]),'c');print('pm blue   '+hm(g(-4)[1])+'–'+hm(g(-8)[1]),'c');print('moon '+MOONS[Math.round(moonPhase(n)*8)%8],'d')}],
-    loc:['loc <lat> <lon> | reset',a=>{if(a==='reset'){store.set('loc',null);emit('loc');return print('loc reset to config','c')}const[la,lo]=a.split(/[\s,]+/).map(Number);if(!isFinite(la)||!isFinite(lo)||Math.abs(la)>90||Math.abs(lo)>180)return print('loc: try loc 19.43 -99.13','e');store.set('loc',{lat:la,lon:lo});emit('loc');print('loc → '+la+', '+lo,'c')}],
-    feed:['feed ls | add <url> | rm <n> | sync | news',a=>{const[sub,...r]=a.split(' '),arg=r.join(' ').trim(),fs=store.get('feeds',DEFAULT_FEEDS);
-      if(!sub||sub==='ls'){fs.forEach((u,i)=>print('  '+(i+1)+'  '+u,'d'));return print(fs.length+' feeds','c')}
-      if(sub==='add'){if(!/^https?:\/\//.test(arg))return print('feed add: needs a full https:// url','e');if(fs.includes(arg))return print('already subscribed','d');fs.push(arg);store.set('feeds',fs);emit('feeds');return print('+ '+arg,'g')}
-      if(sub==='rm'){const i=parseInt(arg)-1;if(!(i>=0&&i<fs.length))return print('feed rm: give a number from feed ls','e');const[x]=fs.splice(i,1);store.set('feeds',fs);emit('feeds');return print('- '+x,'e')}
-      if(sub==='sync'){emit('feeds');return print('syncing '+fs.length+' feeds','c')}
-      if(sub==='news'){const it=store.get('feedItems',[]),rd=new Set(store.get('feedRead',[]));const u=it.filter(i=>!rd.has(i.l)).slice(0,15);u.forEach(i=>print('  '+i.s.slice(0,14).padEnd(15)+i.t,''));return print(u.length+' unread','c')}
-      print('feed: ls | add <url> | rm <n> | sync | news','e')}],
-    tx:['run in termux, in a new session',a=>{if(tx(a,false))close()}],
-    txb:['run in termux, in the background',a=>{if(tx(a,true))print('sent to termux: '+a,'g')}],
-    jots:['open the jot editor [yyyy-mm-dd]',a=>{close();jotEd.open(/^\d{4}-\d{2}-\d{2}$/.test(a)?a:undefined)}],
-    jot:['jot a line to documents/ghost/jots',a=>{if(!a)return print('jot: what is here, now?','e');jot(a);print('▓. '+a,'g')}],
-    backup:['save the rack to documents/ghost/backups',()=>{const p=backup(true);print(p?'saved '+p:'backup failed',p?'g':'e')}],
-    restore:['restore the rack from a backup file',()=>{close();$('#restore').click()}],
-    sun:['sun on | off | <day theme> <night theme>',a=>{const[x,y]=a.split(/\s+/);if(x==='on'||x==='off'){fx.auto=x==='on';applyFx();return print('theme follows sun: '+x,'c')}
-      if(THEMES.includes(x)&&THEMES.includes(y)){store.set('themeDay',x);store.set('themeNight',y);fx.auto=true;applyFx();return print('day '+x+' · night '+y,'c')}
-      print('now '+sunPeriod()+' · day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor')+' · '+(fx.auto?'on':'off'),'d')}],
-    wall:['set the ghost tty live wallpaper',()=>{syncWall();nat.pickWallpaper()}],
-    update:['update ghost from the nightly release · update token <t> | token clear',a=>{const[x,y]=a.split(/\s+/);
-      if(x==='token'){if(!G||!G.setUpdateToken)return print('runs on the phone','e');G.setUpdateToken(y==='clear'?'':(y||''));return print(y&&y!=='clear'?'token saved on this phone only · not in backups':'token cleared','c')}
-      const ai=appInfo();print('installed v'+ai.version+' · fetching nightly from '+REPO,'d');close();updateApp()}],
-    snip:['snip ;key text | ls | rm ;key',a=>{const c=keysCfg();c.snips=c.snips||{};const[k,...r]=a.split(' '),t=r.join(' ');
-      if(!k||k==='ls'){const e=Object.entries(c.snips);print('built in: ;date ;time ;now ;shrug','d');e.forEach(([x,y])=>print('  '+x.padEnd(10)+y));return print(e.length+' snippets','c')}
-      if(k==='rm'){const x=t.startsWith(';')?t:';'+t;if(!c.snips[x])return print('snip rm: no '+x,'e');delete c.snips[x];setKeysCfg(c);return print('- '+x,'e')}
-      const x=k.startsWith(';')?k.toLowerCase():';'+k.toLowerCase();if(!/^;[a-z0-9]+$/.test(x))return print('snip: keys are ; plus letters or digits','e');if(!t)return print('snip: what should '+x+' expand to?','e');
-      c.snips[x]=t;setKeysCfg(c);print('+ '+x+' → '+t,'g')}],
-    keys:['keyboard status · keys on|off autocorrect|numrow|clip|haptic',a=>{const[x,y]=a.split(/\s+/),st=keysState(),c=keysCfg();
-      if((x==='on'||x==='off')&&['autocorrect','numrow','clip','haptic'].includes(y)){c[y]=x==='on';setKeysCfg(c);return print(y+' '+x,'c')}
-      print('ghost keys · '+(st.current?'active':st.enabled?'enabled, not selected':'not enabled'),'c');print('mic '+(st.mic?'granted':'not granted · rack → keys → grant mic'),'d');
-      print('autocorrect '+(c.autocorrect!==false)+' · numrow '+!!c.numrow+' · clip '+(c.clip!==false)+' · haptic '+(c.haptic!==false),'d')}],
+    neofetch:['system card',()=>{const st=nat.stats(),ai=appInfo(),n=new Date(),rd=new Set(store.get('feedRead',[])),fi=store.get('feedItems',[]);
+      const grid=h('div','nf'),gc=ghostCanvas(4),info=h('div','nfi');let taps=0,tt=0;
+      gc.addEventListener('click',()=>{gc._boo=performance.now()+600;nat.buzz();taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,900);if(taps>=3){taps=0;game.start()}});
+      const t=h('div','nft');t.append(document.createTextNode(CONFIG.user),h('em','','@'),document.createTextNode(CONFIG.host));info.append(t,h('div','nfl','─'.repeat(24)));
+      const row=(k,v)=>{const r=h('div','nfr');r.append(h('b','',k));if(typeof v==='string')r.append(h('span','',v));else r.append(v);info.append(r)};
+      const bar=(pct,txt,hot)=>{const w=h('span'),b=h('span','bar'+(hot?' hot':'')),i=h('i');i.style.width=Math.max(2,Math.min(100,pct||0))+'%';b.append(i);w.append(b,document.createTextNode(txt));return w};
+      const live=fullLayout().filter(x=>!x.off).length,today=store.get('jots',[]).filter(x=>ymd(new Date(x.ts))===ymd()).length,todo=store.get('todo',[]).filter(x=>!x.d).length,ph=moonPhase(n),wx=store.get('wx',null),ks=keysState();
+      row('host',(st.model||'browser').toLowerCase());
+      row('os','android '+(st.android||'?')+' · ghost v'+(ai.version||'?'));
+      row('shell','tty0 · '+(ks.current?'ghost keys':'zsh via termux'));
+      row('rack',live+' modules · '+theme+(fx.auto?' · sun':''));
+      row('apps',apps.length+(hidden.length?' · '+hidden.length+' hidden':''));
+      row('feeds',store.get('feeds',DEFAULT_FEEDS).length+' subs · '+fi.filter(x=>!rd.has(x.l)).length+' unread');
+      row('jots',today+' today · '+todo+' todo');
+      row('uptime',dur(st.uptime||0));
+      if(st.memTotal)row('mem',bar(st.memUsed/st.memTotal*100,GiB(st.memUsed)+'/'+GiB(st.memTotal)+'G',st.memUsed/st.memTotal>.85));
+      if(st.stoTotal)row('disk',bar(st.stoUsed/st.stoTotal*100,Math.round(st.stoUsed/st.stoTotal*100)+'%',st.stoUsed/st.stoTotal>.9));
+      if(st.bat!=null)row('power',bar(st.bat,st.bat+'% '+Math.round(st.temp||0)+'°'+(st.charging?' ⚡':''),st.bat<=15));
+      row('light',nextLight());
+      row('moon',MOONS[Math.round(ph*8)%8]+' '+Math.round((1-Math.cos(2*Math.PI*ph))/2*100)+'%');
+      if(wx)row('sky',Math.round(wx.t)+'°c · '+Math.round(wx.h)+'% · '+Math.round(wx.w)+'km/h');
+      if(focusEnd>Date.now())row('focus',dur(focusEnd-Date.now())+' left');
+      const sw=h('div','sw');for(const c of['acc','c1','c2','c3','c4','c5','c6','c7']){const i=h('i');i.style.setProperty('--c','var(--'+c+')');sw.append(i)}info.append(sw);
+      grid.append(gc,info);printNode(grid);print('“'+CONFIG.mantras[Math.random()*CONFIG.mantras.length|0]+'”','d')}],
     date:['print date',()=>print(new Date().toString().toLowerCase(),'d')],
     whoami:['who',()=>print(CONFIG.user+' · '+CONFIG.mantras[Math.random()*CONFIG.mantras.length|0],'c')],
     clear:['clear the screen',()=>out.replaceChildren()],
@@ -1012,6 +1079,7 @@ const tty=(()=>{
   const exec=line=>{line=line.trim();if(!line)return;hist.push(line);if(hist.length>60)hist.shift();store.set('hist',hist);hi=hist.length;
     print('km@ghost:~$ '+line,'d');
     if(line[0]==='?'){C.web[1](line.slice(1).trim());return}
+    if(/^(boo|haunt|play)$/i.test(line)){game.start();return}
     const sp=line.indexOf(' '),w=(sp<0?line:line.slice(0,sp)).toLowerCase(),a=sp<0?'':line.slice(sp+1).trim();
     if(C[w])return C[w][1](a);
     const x=one(line);if(x){print('exec '+x.label.toLowerCase(),'g');launch(x.pkg);close();return}
@@ -1032,10 +1100,10 @@ const tty=(()=>{
     if(!C[w]&&t[0]!=='?'&&results[0]&&!results[0].cmd){results[0].go();return}exec(t)});
   const keyrow=[['tab',()=>{const r=results[0];if(!r)return;if(r.cmd)r.go();else{const s=r.f.textContent||String(r.f);const t=cmd.value.trim(),sp=t.indexOf(' ');cmd.value=(sp>0?t.slice(0,sp+1):'')+s;suggest()}cmd.focus()}],['↑',()=>{if(hi>0){hi--;cmd.value=hist[hi];suggest()}cmd.focus()}],['↓',()=>{if(hi<hist.length){hi++;cmd.value=hist[hi]||'';suggest()}cmd.focus()}],['?',()=>{cmd.value='?';cmd.focus()}],['ls',()=>{exec('ls');cmd.focus()}],['neofetch',()=>exec('neofetch')],['clear',()=>{out.replaceChildren();cmd.focus()}],['help',()=>exec('help')]];
   $('#kr').replaceChildren(...keyrow.map(([t,f])=>{const bt=h('button','',t);bt.type='button';bt.addEventListener('pointerdown',e=>e.preventDefault());bt.addEventListener('click',()=>{nat.buzz();f()});return bt}));
-  const close=()=>{el.classList.remove('on');cmd.blur()};
+  const close=()=>{if(game.isOn())game.stop();el.classList.remove('on');cmd.blur()};
   $('#ttyX').addEventListener('click',close);
   el.addEventListener('click',e=>{if(e.target===el)close()});
-  return{open(){el.classList.add('on');if(!booted){booted=true;print('ghost shell · tty0 · '+apps.length+' apps on the bus','c');print('type an app name, a command, or help.','d')}cmd.value='';sug.replaceChildren();setTimeout(()=>cmd.focus(),120)},close,isOpen:()=>el.classList.contains('on')};
+  return{game,open(){el.classList.add('on');if(!booted){booted=true;print('ghost shell · tty0 · '+apps.length+' apps on the bus','c');print('type an app name, a command, or help.','d')}cmd.value='';sug.replaceChildren();setTimeout(()=>cmd.focus(),120)},close,isOpen:()=>el.classList.contains('on')};
 })();
 
 press($('#kTty'),()=>tty.open(),()=>run('notify'));
@@ -1049,7 +1117,7 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,480/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);emit('media',c.toDataURL('image/jpeg',.8))};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 
 window.onShell=(ev,arg)=>{
-  if(ev==='back'){if(menu.classList.contains('on'))closeMenu();else if(jotEd.isOpen())jotEd.close();else if(tty.isOpen())tty.close();else if(drawer.isOpen())drawer.close();else if(sheet.classList.contains('on'))closeSheet();else if(document.body.classList.contains('edit'))setEdit(false);else rack.scrollTo({top:0,behavior:'smooth'})}
+  if(ev==='back'){if(menu.classList.contains('on'))closeMenu();else if(jotEd.isOpen())jotEd.close();else if(tty.isOpen()){if(tty.game.isOn())tty.game.stop();else tty.close()}else if(drawer.isOpen())drawer.close();else if(sheet.classList.contains('on'))closeSheet();else if(document.body.classList.contains('edit'))setEdit(false);else rack.scrollTo({top:0,behavior:'smooth'})}
   else if(ev==='home'){closeMenu();if(jotEd.isOpen())jotEd.close();tty.close();drawer.close();closeSheet();document.body.classList.remove('edit');rack.scrollTo({top:0,behavior:'smooth'})}
   else if(ev==='resume'){loadApps();emit('apps');emit('resume');emit('tick');emit('notif')}
   else if(ev==='notif')emit('notif');
@@ -1059,7 +1127,6 @@ window.onShell=(ev,arg)=>{
   else if(ev==='fetch'){try{const o=JSON.parse(arg);const p=pending[o.id];if(p){delete pending[o.id];p(o)}}catch(e){}}
 };
 
-const cssv=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 function syncWall(){try{const rd=new Set(store.get('feedRead',[]));nat.setWall(JSON.stringify({bg:cssv('--bg'),scr:cssv('--scr'),ink:cssv('--sink'),dim:cssv('--sdim'),acc:cssv('--acc'),plate:cssv('--plate'),pin:cssv('--pin'),theme,user:CONFIG.user,host:CONFIG.host,mantras:CONFIG.mantras,now:store.get('now',''),
   todo:store.get('todo',[]).filter(x=>!x.d).slice(0,3).map(x=>x.t),feeds:store.get('feedItems',[]).filter(i=>!rd.has(i.l)).slice(0,3).map(i=>i.t),jot:(store.get('jots',[]).slice(-1)[0]||{}).t||''}))}catch(e){}}
 for(const ev of['theme','now','todo','jot','resume'])on(ev,syncWall);
@@ -1071,7 +1138,7 @@ $('#restore').addEventListener('change',e=>{const f=e.target.files[0];e.target.v
   rd.readAsText(f)});
 function boot(){
   const el=$('#boot');if(reduced||store.get('quietBoot',false)){el.remove();return}
-  const pre=h('pre','',LOGO.join('\n'));el.append(pre);
+  const gc=ghostCanvas(5);gc.style.display='block';gc.style.marginBottom='14px';el.append(gc);
   const lines=[['ghost rack v0.3 · cold boot',''],['bus: '+apps.length+' apps enumerated','ok'],...fullLayout().filter(x=>!x.off).map(x=>['mount '+MODS[x.id].name.padEnd(12,'.')+' ok','ok']),['signals: '+(nat.notifs().granted?'carrier':'no carrier'),'d'],['matrix: '+(fx.rain?'raining':'dry'),'d'],[CONFIG.mantras[Math.random()*CONFIG.mantras.length|0],'ok']];
   let i=0;const done=()=>{clearInterval(t);el.classList.add('off');setTimeout(()=>el.remove(),420)};
   const t=setInterval(()=>{if(i>=lines.length){clearInterval(t);setTimeout(done,260);return}const[s,c]=lines[i++];el.append(h('div',c,'> '+s))},55);

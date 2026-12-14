@@ -23,7 +23,9 @@ import java.util.Random;
 class TtyRenderer {
 
     private static final String GLYPHS = "ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄ0123456789:/=+*<>{}░▒";
-    private static final String[] LOGO = {"  ▄▀▀▀▀▀▄ ", "▄▀ ▄   ▄ ▀▄", "█  ▀   ▀  █", "█    ▄    █", "█▄▀▄▀▄▀▄▀▄█"};
+    private static final String[] GHOST = {"......XXXX......", "....XXXXXXXX....", "...XXXXXXXXXX...", "..XXXXXXXXXXXX..", "..XXXXXXXXXXXX..", "..XXXXXXXXXXXX..",
+            ".XXXXXXXXXXXXXX.", "XXXXXXXXXXXXXXXX", "XX.XXXXXXXXXX.XX", "...XXXXXXXXXX...", "..XXXXXXXXXXXX..", "..XXXXXXXXXXXXX.", ".XXXXXXXXXXXXXX."};
+    private static final String[][] HEM = {{".XXXXXXXXXXXXXX.", ".XX.XXXX.XXX.XX.", ".X...XX...X...X."}, {".XXXXXXXXXXXXXX.", "..XXX.XXX.XXXX..", "..X...X...X..X.."}};
 
     private final Context ctx;
     private final Paint p = new Paint();
@@ -37,10 +39,16 @@ class TtyRenderer {
     private static final class Line {
         final String text;
         final int kind;
+        final int ghost;
 
         Line(String t, int k) {
+            this(t, k, -1);
+        }
+
+        Line(String t, int k, int g) {
             text = t;
             kind = k;
+            ghost = g;
         }
     }
 
@@ -54,6 +62,11 @@ class TtyRenderer {
 
         Step o(String t, int k) {
             out.add(new Line(t, k));
+            return this;
+        }
+
+        Step g(String t, int k, int row) {
+            out.add(new Line(t, k, row));
             return this;
         }
     }
@@ -162,9 +175,7 @@ class TtyRenderer {
                 String[] info = {user + "@" + host, "os      android · ghost", "theme   " + theme,
                         "battery " + (bat[0] < 0 ? "--" : bat[0] + "%") + "  " + bat[1] + "°",
                         "uptime  " + (SystemClock.elapsedRealtime() / 3600000) + "h", "time    " + hm(d)};
-                for (int i = 0; i < info.length; i++) {
-                    s.o((i < LOGO.length ? LOGO[i] : "           ") + "  " + info[i], i < LOGO.length ? ACC : INK);
-                }
+                for (int i = 0; i < info.length; i++) s.g(info[i], i == 0 ? ACC : INK, i);
                 steps.add(s);
                 steps.add(new Step("fortune").o(mantra, ACC));
                 break;
@@ -286,6 +297,11 @@ class TtyRenderer {
                 c.drawText(prompt, x0, y, p);
                 p.setColor(ink);
                 c.drawText(ln.text, x0 + pw, y, p);
+            } else if (ln.ghost >= 0) {
+                float px = lh / 3.2f, gx = x0 + 16 * px + fs * 0.6f;
+                if (ln.ghost < 5) drawGhostRows(c, ln.ghost, x0, y - fs * 0.85f, px, t);
+                p.setColor(ln.kind == DIM ? dim : ln.kind == ACC ? acc : ink);
+                c.drawText(clip(ln.text, R - 6 - gx), gx, y, p);
             } else {
                 p.setColor(ln.kind == DIM ? dim : ln.kind == ACC ? acc : ink);
                 c.drawText(clip(ln.text, R - 6 - x0), x0, y, p);
@@ -310,6 +326,23 @@ class TtyRenderer {
         c.drawText(foot, L, B + fs * 1.4f, p);
 
         return 66;
+    }
+
+    private void drawGhostRows(Canvas c, int line, float x, float top, float px, long t) {
+        float start = line * 3.2f, end = (line + 1) * 3.2f;
+        String[] hem = HEM[(int) ((t / 250) % 2)];
+        boolean blink = (t / 120) % 30 == 0;
+        int look = (int) ((t / 1200) % 4) == 1 ? 1 : (int) ((t / 1200) % 4) == 3 ? -1 : 0;
+        for (int r = (int) Math.ceil(start - 0.001f); r < end && r < 16; r++) {
+            String row = r < GHOST.length ? GHOST[r] : hem[r - GHOST.length];
+            float yy = top + (r - start) * px;
+            p.setColor(acc);
+            for (int k = 0; k < 16; k++) if (row.charAt(k) == 'X') c.drawRect(x + k * px, yy, x + (k + 1) * px + 0.5f, yy + px + 0.5f, p);
+            if ((r == 4 && !blink) || r == 5) {
+                p.setColor(scr);
+                for (int ex : new int[]{5, 9}) c.drawRect(x + (ex + look) * px, yy, x + (ex + look + 2) * px, yy + px + 0.5f, p);
+            }
+        }
     }
 
     private String clip(String s, float max) {
