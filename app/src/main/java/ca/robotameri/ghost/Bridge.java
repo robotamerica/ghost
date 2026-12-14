@@ -225,7 +225,7 @@ public class Bridge {
 
     @JavascriptInterface
     public void immersive(boolean on) {
-        act.runOnUiThread(() -> act.setImmersive(on));
+        act.runOnUiThread(() -> act.setBarsHidden(on));
     }
 
     @JavascriptInterface

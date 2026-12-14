@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
     }
 
     @SuppressWarnings("deprecation")
-    void setImmersive(boolean on) {
+    void setBarsHidden(boolean on) {
         immersive = on;
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus && immersive) setImmersive(true);
+        if (hasFocus && immersive) setBarsHidden(true);
     }
 
     void emit(String ev, String arg) {
