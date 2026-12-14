@@ -1,0 +1,93 @@
+# ghost rack
+
+A retro-modular Android home launcher. The native shell is a small Java WebView. The whole interface is one local HTML file.
+No frameworks, no analytics, no Android Studio. GitHub Actions builds the APK.
+
+```
+app/src/main/
+  AndroidManifest.xml              HOME activity + notification listener
+  java/ca/robotameri/ghost/
+    MainActivity.java              WebView shell, back/home/resume events, media picker
+    Bridge.java                    window.ghost: apps, launch, stats, notifs, media, torch, volume
+    GhostListener.java             notification listener (signals + media deck)
+  assets/www/index.html            the whole rack
+.github/workflows/build.yml        builds + publishes a "nightly" release
+```
+
+## 1. push the repo (macOS)
+
+```zsh
+cd ~/dev && unzip ~/Downloads/ghost.zip && cd ghost
+git init -b main && git add . && git commit -m "ghost rack v0.2"
+gh repo create robotamerica/ghost --private --source=. --push
+```
+
+## 2. stable signing key (once)
+
+Do this before the first install. Without it, every build gets a new key, so updates fail and reinstalling wipes your rack.
+
+```zsh
+keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey \
+  -keypass android -keyalg RSA -validity 10000 -dname "CN=ghost,O=km.nada,C=MX"
+base64 -i debug.keystore | gh secret set DEBUG_KEYSTORE_B64 -R robotamerica/ghost
+rm debug.keystore
+gh workflow run build -R robotamerica/ghost
+```
+
+## 3. install on the phone (Termux)
+
+```zsh
+gh release download nightly -R robotamerica/ghost -p ghost.apk -D ~/storage/downloads --clobber
+termux-open ~/storage/downloads/ghost.apk
+```
+
+Then:
+
+- Settings → Apps → Default apps → Home app → **ghost**
+- In the rack, tap **patch access** on SIGNALS or DECK, then turn on **ghost signals**. This lights up notifications and media control.
+
+On Android 13 and newer, sideloaded apps may need "Allow restricted settings" before notification access can be enabled. Find it in App info → ⋮.
+
+## 4. modules
+
+| module | does | tap | long-press |
+|---|---|---|---|
+| chrono | rolling digits, seconds bar, next alarm, weather | focus timer · cycle weather | clock app · refresh weather |
+| telemetry | mem / sto / bat / tmp VU meters, net, uptime | matching settings page | |
+| switchboard | torch, wifi panel, bt, vol −/+, sound panel | toggle | |
+| deck | now playing, marquee, spectrum, transport | prev · play/pause · next | |
+| signals | last five notifications | open | dismiss · `clr` clears all |
+| vision | dithered generative city, or your image or video | glitch | load media (`load` button too) |
+| focus | now line + todo list | edit · tick | delete |
+| often | most-launched apps | launch | app menu |
+| patchbay | rebindable jacks (`pkg:` `url:` `settings:` or builtins) | run | repatch · `+` adds |
+| log | timestamped lines (off by default) | | |
+
+Long-press any module header to enter **rack edit**: ◂ ▸ to move, `1u/2u` to resize, ⏻ to unpatch.
+The **rack** key holds themes (wada310, onedark, phosphor), matrix rain, scanlines, module order and size, resets, and Android shortcuts.
+
+## 5. terminal
+
+The **terminal** key opens tty0. Type an app name to fuzzy-find it, then press enter to launch. `?query` searches the web.
+
+`help ls open info rm hide web ai apps rack edit theme matrix scan focus now todo log torch vol notif neofetch date whoami clear exit`
+
+The key row gives you `tab` (complete), `↑ ↓` (history), and quick commands.
+
+## 6. gestures
+
+- swipe up on the dock → app drawer
+- pull down at the top of the rack → notification shade
+- drawer letter rail → drag to scrub
+- long-press an app anywhere → open, info, patch, hide, uninstall
+- back closes the topmost layer; home resets the rack
+
+## tend it
+
+Everything visual is in `index.html`. The parts you'll touch most:
+
+- `CONFIG`: identity, weather coordinates, focus minutes, mantras, search and ask URLs
+- `MODS`: each module is `{name, sizes, mount(body, api), tick?, slow?(stats), fast?}`. Add an entry, then add it to `DEFAULT_LAYOUT`.
+- `[data-theme=…]` blocks: the plate, screen, LED, and cable colours
+
+To preview in a desktop browser, open `index.html` directly. Mock apps, stats, notifications and media fill in when `window.ghost` is absent.

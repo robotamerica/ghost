@@ -1,0 +1,403 @@
+package ca.robotameri.ghost;
+
+import android.app.ActivityManager;
+import android.app.ActivityOptions;
+import android.app.AlarmManager;
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.hardware.camera2.CameraCharacteristics;
+import android.hardware.camera2.CameraManager;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
+import android.media.session.MediaController;
+import android.media.session.MediaSessionManager;
+import android.media.session.PlaybackState;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.StatFs;
+import android.os.SystemClock;
+import android.provider.Settings;
+import android.service.notification.StatusBarNotification;
+import android.view.HapticFeedbackConstants;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.List;
+
+public class Bridge {
+
+    private final MainActivity act;
+    private final WebView web;
+    private String torchId;
+    private volatile boolean torchOn;
+
+    Bridge(MainActivity act, WebView web) {
+        this.act = act;
+        this.web = web;
+        try {
+            CameraManager cm = (CameraManager) act.getSystemService(Context.CAMERA_SERVICE);
+            for (String id : cm.getCameraIdList()) {
+                Boolean f = cm.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE);
+                if (f != null && f) {
+                    torchId = id;
+                    break;
+                }
+            }
+            cm.registerTorchCallback(new CameraManager.TorchCallback() {
+                @Override
+                public void onTorchModeChanged(String id, boolean enabled) {
+                    if (id.equals(torchId)) torchOn = enabled;
+                }
+            }, new Handler(Looper.getMainLooper()));
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
+    public String apps() {
+        JSONArray out = new JSONArray();
+        try {
+            PackageManager pm = act.getPackageManager();
+            Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> list = pm.queryIntentActivities(i, 0);
+            String self = act.getPackageName();
+            for (ResolveInfo r : list) {
+                String pkg = r.activityInfo.packageName;
+                if (pkg.equals(self)) continue;
+                JSONObject o = new JSONObject();
+                o.put("label", String.valueOf(r.loadLabel(pm)));
+                o.put("pkg", pkg);
+                out.put(o);
+            }
+        } catch (Exception ignored) {
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public boolean launch(String pkg) {
+        try {
+            Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null) return false;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            act.startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean url(String u) {
+        return start(new Intent(Intent.ACTION_VIEW, Uri.parse(u)));
+    }
+
+    @JavascriptInterface
+    public boolean settings(String action) {
+        String a = (action == null || action.isEmpty()) ? Settings.ACTION_SETTINGS : action;
+        return start(new Intent(a));
+    }
+
+    @JavascriptInterface
+    public boolean info(String pkg) {
+        return start(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)));
+    }
+
+    @JavascriptInterface
+    public boolean uninstall(String pkg) {
+        return start(new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg)));
+    }
+
+    @JavascriptInterface
+    public boolean notifications() {
+        try {
+            Object sb = act.getSystemService("statusbar");
+            Class.forName("android.app.StatusBarManager").getMethod("expandNotificationsPanel").invoke(sb);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public void buzz() {
+        act.runOnUiThread(() -> web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP));
+    }
+
+    @JavascriptInterface
+    public void pickMedia() {
+        act.runOnUiThread(act::pickMedia);
+    }
+
+    @JavascriptInterface
+    public boolean hasTorch() {
+        return torchId != null;
+    }
+
+    @JavascriptInterface
+    public boolean torchState() {
+        return torchOn;
+    }
+
+    @JavascriptInterface
+    public boolean torch(boolean on) {
+        if (torchId == null) return false;
+        try {
+            ((CameraManager) act.getSystemService(Context.CAMERA_SERVICE)).setTorchMode(torchId, on);
+            torchOn = on;
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public String volume(int dir) {
+        AudioManager am = (AudioManager) act.getSystemService(Context.AUDIO_SERVICE);
+        if (dir != 0) {
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                    dir > 0 ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER,
+                    AudioManager.FLAG_SHOW_UI);
+        }
+        return "{\"cur\":" + am.getStreamVolume(AudioManager.STREAM_MUSIC)
+                + ",\"max\":" + am.getStreamMaxVolume(AudioManager.STREAM_MUSIC) + "}";
+    }
+
+    @JavascriptInterface
+    public String stats() {
+        JSONObject o = new JSONObject();
+        try {
+            ActivityManager am = (ActivityManager) act.getSystemService(Context.ACTIVITY_SERVICE);
+            ActivityManager.MemoryInfo mi = new ActivityManager.MemoryInfo();
+            am.getMemoryInfo(mi);
+            o.put("memTotal", mi.totalMem);
+            o.put("memUsed", mi.totalMem - mi.availMem);
+
+            StatFs fs = new StatFs(Environment.getDataDirectory().getPath());
+            long total = fs.getTotalBytes();
+            o.put("stoTotal", total);
+            o.put("stoUsed", total - fs.getAvailableBytes());
+
+            Intent b = act.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if (b != null) {
+                int lvl = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                int st = b.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                o.put("bat", lvl * 100 / Math.max(scale, 1));
+                o.put("temp", b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0);
+                o.put("charging", st == BatteryManager.BATTERY_STATUS_CHARGING || st == BatteryManager.BATTERY_STATUS_FULL);
+            }
+            o.put("uptime", SystemClock.elapsedRealtime());
+
+            String net = "off";
+            ConnectivityManager cm = (ConnectivityManager) act.getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkCapabilities nc = cm.getNetworkCapabilities(cm.getActiveNetwork());
+            if (nc != null) {
+                if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) net = "wifi";
+                else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) net = "cell";
+                else if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) net = "eth";
+                else net = "net";
+            }
+            o.put("net", net);
+
+            AlarmManager alm = (AlarmManager) act.getSystemService(Context.ALARM_SERVICE);
+            AlarmManager.AlarmClockInfo ai = alm.getNextAlarmClock();
+            o.put("alarm", ai == null ? 0 : ai.getTriggerTime());
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    private boolean listenerGranted() {
+        String s = Settings.Secure.getString(act.getContentResolver(), "enabled_notification_listeners");
+        return s != null && s.contains(act.getPackageName());
+    }
+
+    private String appLabel(String pkg) {
+        try {
+            PackageManager pm = act.getPackageManager();
+            return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return pkg;
+        }
+    }
+
+    @JavascriptInterface
+    public String notifs() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("granted", listenerGranted());
+            JSONArray arr = new JSONArray();
+            GhostListener l = GhostListener.inst;
+            if (l != null) {
+                StatusBarNotification[] list = l.getActiveNotifications();
+                if (list != null) for (StatusBarNotification s : list) {
+                    Notification n = s.getNotification();
+                    if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) continue;
+                    Bundle e = n.extras;
+                    CharSequence t = e.getCharSequence(Notification.EXTRA_TITLE);
+                    CharSequence x = e.getCharSequence(Notification.EXTRA_TEXT);
+                    if (t == null && x == null) continue;
+                    JSONObject j = new JSONObject();
+                    j.put("key", s.getKey());
+                    j.put("pkg", s.getPackageName());
+                    j.put("app", appLabel(s.getPackageName()));
+                    j.put("title", t == null ? "" : t.toString());
+                    j.put("text", x == null ? "" : x.toString());
+                    j.put("when", s.getPostTime());
+                    j.put("ongoing", s.isOngoing());
+                    j.put("clearable", s.isClearable());
+                    arr.put(j);
+                }
+            }
+            o.put("items", arr);
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    @JavascriptInterface
+    public boolean openNotif(String key) {
+        GhostListener l = GhostListener.inst;
+        if (l == null) return false;
+        try {
+            for (StatusBarNotification s : l.getActiveNotifications()) {
+                if (!s.getKey().equals(key)) continue;
+                Notification n = s.getNotification();
+                PendingIntent pi = n.contentIntent;
+                if (pi != null) {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        ActivityOptions op = ActivityOptions.makeBasic();
+                        op.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED);
+                        pi.send(act, 0, null, null, null, null, op.toBundle());
+                    } else {
+                        pi.send();
+                    }
+                } else {
+                    launch(s.getPackageName());
+                }
+                if ((n.flags & Notification.FLAG_AUTO_CANCEL) != 0) l.cancelNotification(key);
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    @JavascriptInterface
+    public boolean dismiss(String key) {
+        GhostListener l = GhostListener.inst;
+        if (l == null) return false;
+        try {
+            l.cancelNotification(key);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public boolean dismissAll() {
+        GhostListener l = GhostListener.inst;
+        if (l == null) return false;
+        try {
+            l.cancelAllNotifications();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private MediaController controller() {
+        try {
+            MediaSessionManager m = (MediaSessionManager) act.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            List<MediaController> cs = m.getActiveSessions(new ComponentName(act, GhostListener.class));
+            return cs.isEmpty() ? null : cs.get(0);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String str(String s) {
+        return s == null ? "" : s;
+    }
+
+    @JavascriptInterface
+    public String media() {
+        JSONObject o = new JSONObject();
+        try {
+            o.put("granted", listenerGranted());
+            MediaController c = controller();
+            o.put("active", c != null);
+            if (c != null) {
+                o.put("app", appLabel(c.getPackageName()));
+                MediaMetadata md = c.getMetadata();
+                if (md != null) {
+                    o.put("title", str(md.getString(MediaMetadata.METADATA_KEY_TITLE)));
+                    o.put("artist", str(md.getString(MediaMetadata.METADATA_KEY_ARTIST)));
+                    o.put("dur", md.getLong(MediaMetadata.METADATA_KEY_DURATION));
+                }
+                PlaybackState ps = c.getPlaybackState();
+                if (ps != null) {
+                    boolean playing = ps.getState() == PlaybackState.STATE_PLAYING;
+                    long pos = ps.getPosition();
+                    if (playing && ps.getLastPositionUpdateTime() > 0) {
+                        pos += (long) ((SystemClock.elapsedRealtime() - ps.getLastPositionUpdateTime()) * ps.getPlaybackSpeed());
+                    }
+                    o.put("playing", playing);
+                    o.put("pos", pos);
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return o.toString();
+    }
+
+    @JavascriptInterface
+    public boolean mediaCmd(String cmd) {
+        MediaController c = controller();
+        if (c == null) return false;
+        MediaController.TransportControls t = c.getTransportControls();
+        PlaybackState ps = c.getPlaybackState();
+        switch (cmd) {
+            case "toggle":
+                if (ps != null && ps.getState() == PlaybackState.STATE_PLAYING) t.pause();
+                else t.play();
+                return true;
+            case "next":
+                t.skipToNext();
+                return true;
+            case "prev":
+                t.skipToPrevious();
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private boolean start(Intent i) {
+        try {
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+}
