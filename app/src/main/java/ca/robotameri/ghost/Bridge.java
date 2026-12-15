@@ -643,7 +643,7 @@ public class Bridge {
                 if (in != null) {
                     byte[] b = new byte[16384];
                     int n, total = 0;
-                    while ((n = in.read(b)) > 0 && total < 1500000) {
+                    while ((n = in.read(b)) > 0 && total < 6000000) {
                         bo.write(b, 0, n);
                         total += n;
                     }
