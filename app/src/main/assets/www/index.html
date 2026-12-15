@@ -177,6 +177,13 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .jr{display:flex;gap:8px;font-size:19px;min-width:0;width:100%;min-height:34px;align-items:center}
 .bhd{color:var(--dim);font-size:14px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.br .bn{color:var(--dim);width:2ch;flex:none;text-align:right}.br .bt2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.br .bd{color:var(--dim);flex:none;font-size:14px}.br:active{color:var(--acc)}.berr{color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .biw{display:flex;align-items:stretch;gap:6px}.biw .bi{flex:1;min-width:0}.biw .bq{flex:none;width:46px;font-size:22px;color:var(--dim);border-left:1px dashed var(--edge)}.biw .bq:active{color:var(--acc)}
+.bm [hidden]{display:none!important}
+.bbars{display:flex;align-items:flex-end;gap:3px;height:26px;margin:2px 0}
+.bbars i{flex:1;height:40%;background:color-mix(in srgb,var(--sink) 70%,transparent);animation:bspec 1s steps(4) infinite alternate}
+.bbars i.a{background:var(--acc)}
+.bbars.still i{animation:none;height:10%}
+@keyframes bspec{0%{height:15%}25%{height:85%}50%{height:35%}75%{height:65%}100%{height:20%}}
+.bm .bpeer{font-size:16px;gap:8px;border-bottom:1px dashed var(--edge);padding-bottom:4px}.bm .bpeer .pk{color:var(--acc);flex:none}.bm .bpeer .ph{color:var(--dim);flex:none;margin-left:auto;font-size:13px}
 .bm .nx{font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bsT{display:flex;border-bottom:1px solid var(--edge)}
 .bsT button{flex:1;min-height:46px;font:12px var(--sk);text-transform:uppercase;color:var(--dim);border-bottom:3px solid transparent}
@@ -637,8 +644,8 @@ function updateApp(){if(!G||!G.update){toast('update runs on the phone');return}
 const keysCfg=()=>{try{return JSON.parse(G&&G.getKeys?G.getKeys():store.get('keysMock','{}'))}catch(e){return{}}};
 const setKeysCfg=o=>{const j=JSON.stringify(o);if(G&&G.setKeys)G.setKeys(j);else store.set('keysMock',j)};
 const keysState=()=>{try{return JSON.parse(G&&G.keysState?G.keysState():'{"mic":false,"enabled":false,"current":false}')}catch(e){return{}}};
-function tx(cmd,bg){if(!cmd){toast('tx: what should termux run?');return false}const r=nat.termux(cmd,bg);
-  if(r==='ok'){toast((bg?'txb ':'tx ')+cmd);return true}
+function tx(cmd,bg,quiet){if(!cmd){toast('tx: what should termux run?');return false}const r=nat.termux(cmd,bg);
+  if(r==='ok'){if(!quiet)toast((bg?'txb ':'tx ')+cmd);return true}
   toast(r==='noperm'?'allow ghost to run termux commands, then try again':r==='notermux'?'termux is not installed':'termux refused · set allow-external-apps=true');return false}
 function jot(t){const d=new Date(),js=store.get('jots',[]),first=!js.some(x=>ymd(new Date(x.ts))===ymd(d));js.push({t,ts:+d});store.set('jots',js.slice(-300));
   const p2=n=>String(n).padStart(2,'0'),stamp=p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());
@@ -723,7 +730,7 @@ const BOOM=(()=>{
     const cmd='L='+LOG+'; mkdir -p '+D+' 2>/dev/null; : >"$L" 2>/dev/null || L=/dev/null; '+
       'for b in mpv yt-dlp; do command -v $b >/dev/null || { echo "missing $b · pkg install mpv python && pip install yt-dlp" >"$L"; exit 1; }; done; '+
       KILL+'; printf "%s\\n" '+body+' > '+Q+'; echo 0 > '+P+'; exec bash -c '+sq(LOOP)+' "ghost-boom-$(echo loop)"';
-    if(!tx(cmd,true))return false;
+    if(!tx(cmd,true,true))return false;
     const it=items[0];st.now={label:it.label,url:it.url,sub:it.sub||'',i:1,n:items.length,next:items[1]?items[1].label:''};st.paused=false;store.set('boomNow',st.now);
     if(log&&G&&G.writeDoc&&(!G.allFiles||G.allFiles()))try{G.writeDoc('boom/history.tsv',clean(it.label)+'\t'+it.url+'\n',true)}catch(e){}
     emit('boom');
@@ -732,11 +739,11 @@ const BOOM=(()=>{
       if(bad&&st.now&&(!alive||/missing|stopped/.test(bad))){st.err='✕ '+bad.replace(/^\[[^\]]*\]\s*/,'').slice(0,90);st.now=null;store.set('boomNow',null);emit('boom')}},8000);
     return true};
   const play=(it,log=true)=>start([it],log);
-  const add=it=>{if(!st.now)return start([it]);tx('printf "%s\\n" '+sq(clean(it.label)+'\t'+it.url)+' >> '+Q,true);st.now={...st.now,n:(st.now.n||1)+1,next:st.now.next||it.label};emit('boom');toast('queued · '+it.label);return true};
-  const next=()=>{if(!st.now)return;st.paused=false;tx("pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp",true);setTimeout(sync,1500)};
-  const prev=()=>{if(!st.now)return;st.paused=false;tx('P='+P+'; i=$(cat "$P"); i=$((i-2)); [ $i -lt 0 ] && i=0; echo $i > "$P"; pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp',true);setTimeout(sync,1500)};
-  const pause=()=>{if(!st.now)return;st.paused=!st.paused;tx(st.paused?'pkill -STOP -x mpv':'pkill -CONT -x mpv',true);emit('boom')};
-  const stop=()=>{tx('echo 99999 > '+P+'; '+KILL,true);st.now=null;st.paused=false;store.set('boomNow',null);emit('boom')};
+  const add=it=>{if(!st.now)return start([it]);tx('printf "%s\\n" '+sq(clean(it.label)+'\t'+it.url)+' >> '+Q,true,true);st.now={...st.now,n:(st.now.n||1)+1,next:st.now.next||it.label};emit('boom');toast('queued · '+it.label);return true};
+  const next=()=>{if(!st.now)return;st.paused=false;tx("pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp",true,true);setTimeout(sync,1500)};
+  const prev=()=>{if(!st.now)return;st.paused=false;tx('P='+P+'; i=$(cat "$P"); i=$((i-2)); [ $i -lt 0 ] && i=0; echo $i > "$P"; pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp',true,true);setTimeout(sync,1500)};
+  const pause=()=>{if(!st.now)return;st.paused=!st.paused;tx(st.paused?'pkill -STOP -x mpv':'pkill -CONT -x mpv',true,true);emit('boom')};
+  const stop=()=>{tx('echo 99999 > '+P+'; '+KILL,true,true);st.now=null;st.paused=false;store.set('boomNow',null);emit('boom')};
   const album=async url=>{const r=await nat.fetch(url);if(!r.ok)return null;
     try{const d=new DOMParser().parseFromString(r.body||'','text/html');const el=d.querySelector('[data-tralbum]');if(!el)return null;
       const j=JSON.parse(el.getAttribute('data-tralbum'));const base=new URL(url).origin,art=j.artist||'';
@@ -768,7 +775,11 @@ const BOOM=(()=>{
       out.push({label:at||url.split('/').pop().replace(/-/g,' '),sub:by?txt(by[0]):m[1],kind:m[2],url})}
     if(!out.length)return {fail:'bandcamp sent no results · paste an album url instead'};
     return out.slice(0,20)};
-  return {st,hist,play,start,add,next,prev,pause,stop,yt,bc,album,sync};
+  const peer=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/now-mac.tsv'):null}catch(e){}if(!t)return null;
+    const p=t.trim().split('\t');if(p.length<4||p[1]==='stopped')return null;if(Date.now()/1000-(+p[0]||0)>180)return null;
+    return {paused:p[1]==='true',label:p[2]||p[3],url:p[3]}};
+  setInterval(()=>{if(document.visibilityState!=='hidden')emit('boompeer')},10000);
+  return {st,hist,play,start,add,next,prev,pause,stop,yt,bc,album,sync,peer};
 })();
 
 const boomSheet=(()=>{
@@ -1051,10 +1062,13 @@ const MODS={
     paint();on('keys',paint);on('apps',paint);
   }},
   boom:{name:'boom',sizes:[2],mount(b,m){
-    b.innerHTML='<div class="screen bm"><div class="np" id="bN"></div><div class="sub" id="bU"></div><button type="button" class="sbar" id="bS"><b>⌕</b><span>search youtube · bandcamp</span></button></div>';
-    const N=$('#bN',b),U=$('#bU',b);
+    b.innerHTML='<div class="screen bm"><button type="button" class="jr bpeer" id="bP" hidden></button><div class="np" id="bN"></div><div class="bbars" id="bB" hidden></div><div class="sub" id="bU"></div><button type="button" class="sbar" id="bS"><b>⌕</b><span>search youtube · bandcamp</span></button></div>';
+    const N=$('#bN',b),U=$('#bU',b),PB=$('#bP',b),BB=$('#bB',b);let pr=null;
+    BB.append(...Array.from({length:24},(_,i)=>{const x=h('i',i%5===2?'a':'');x.style.animationDuration=(0.7+((i*37)%11)/10)+'s';x.style.animationDelay=(-(i*0.13))+'s';return x}));
+    PB.addEventListener('click',()=>{if(pr&&BOOM.play({label:pr.label,url:pr.url}))toast('playing here · '+pr.label)});
+    const peerPaint=()=>{pr=BOOM.peer();PB.hidden=!pr;BB.hidden=!BOOM.st.now&&!(pr&&!pr.paused);if(pr)PB.replaceChildren(h('span','pk',(pr.paused?'❚❚':'▓')+' mac ▸'),h('span','',pr.label),h('span','ph','↧ here'))};
     const btn=(t,f)=>{const x=h('button','hk',t);x.type='button';x.addEventListener('click',e=>{e.stopPropagation();f()});return x};
-    const paint=()=>{const s=BOOM.st;m.led(s.now?(s.paused?'on':'blink'):'off');
+    const paint=()=>{const s=BOOM.st;m.led(s.now?(s.paused?'on':'blink'):'off');BB.hidden=!s.now&&!(pr&&!pr.paused);BB.classList.toggle('still',!!(s.now&&s.paused));
       if(s.now){N.replaceChildren(h('span','bt',(s.paused?'❚❚ ':'▶ ')+s.now.label),btn('⏮',BOOM.prev),btn(s.paused?'▶':'❚❚',BOOM.pause),btn('⏭',BOOM.next),btn('■',BOOM.stop));
         U.textContent=(s.now.n>1?s.now.i+'/'+s.now.n+' · next › '+(s.now.next||'end of queue'):(s.now.sub||'boom · termux mpv'))}
       else{const last=BOOM.hist(1)[0];N.replaceChildren(h('span',s.err?'bt berr':'dim',s.err||'-- silence --'));
@@ -1062,7 +1076,7 @@ const MODS={
     $('#bS',b).addEventListener('click',()=>{nat.buzz();boomSheet.open()});
     N.addEventListener('click',()=>boomSheet.open());
     m.aux('find',()=>boomSheet.open());
-    paint();on('boom',paint);on('resume',()=>{BOOM.sync();paint()});
+    paint();peerPaint();on('boom',paint);on('boompeer',peerPaint);on('resume',()=>{BOOM.sync();paint();peerPaint()});
   }},
 
   log:{name:'log',sizes:[1,2],off:true,mount(b){
