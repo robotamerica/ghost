@@ -701,20 +701,22 @@ const BOOM=(()=>{
   const hist=n=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/history.tsv'):null}catch(e){}
     const rows=(t||'').split('\n').filter(Boolean).map(l=>{const i=l.indexOf('\t');return i<0?null:{label:l.slice(0,i),url:l.slice(i+1)}}).filter(x=>x&&x.url).reverse();
     return rows.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,n||20)};
-  const play=(it,log=true)=>{st.err='';
+  const play=(it,log=true)=>{st.err='';const src=it.url.replace(/^ytdl:\/\//,''),yt=/youtube\.com|youtu\.be|^ytsearch/.test(src);
     const cmd='L='+LOG+'; mkdir -p "${L%/*}" 2>/dev/null; : >"$L" 2>/dev/null || L=/dev/null; '+
       'for b in mpv yt-dlp; do command -v $b >/dev/null || { echo "missing $b · pkg install mpv python && pip install yt-dlp" >"$L"; exit 1; }; done; '+
-      'pkill -x mpv; mpv --no-video --ytdl-format=bestaudio/best '+sq(it.url)+' >>"$L" 2>&1';
+      'pkill -CONT -x mpv; pkill -x mpv; pkill -f yt-dlp; '+(yt?
+      'yt-dlp --no-playlist -q --no-warnings -f bestaudio/best -o - '+sq(src)+' 2>>"$L" | mpv --no-video --force-media-title='+sq(it.label)+' - >>"$L" 2>&1':
+      'mpv --no-video --ytdl-format=bestaudio/best '+sq(it.url)+' >>"$L" 2>&1');
     if(!tx(cmd,true))return false;
     st.now={label:it.label,url:it.url,sub:it.sub||''};st.paused=false;store.set('boomNow',st.now);
     if(log&&G&&G.writeDoc&&(!G.allFiles||G.allFiles()))try{G.writeDoc('boom/history.tsv',it.label.replace(/[\t\n]/g,' ')+'\t'+it.url+'\n',true)}catch(e){}
     emit('boom');
     setTimeout(()=>{let l='';try{l=G&&G.readDoc?G.readDoc('boom/.play.log')||'':''}catch(e){}
-      const bad=l.split('\n').filter(x=>/missing|error|failed|unable/i.test(x)).pop();
+      const bad=l.split('\n').filter(x=>/missing|error|failed|unable|403/i.test(x)).pop();
       if(bad&&st.now&&st.now.url===it.url){st.err='✕ '+bad.replace(/^\[[^\]]*\]\s*/,'').slice(0,90);st.now=null;store.set('boomNow',null);emit('boom')}},7000);
     return true};
   const pause=()=>{if(!st.now)return;st.paused=!st.paused;tx(st.paused?'pkill -STOP -x mpv':'pkill -CONT -x mpv',true);emit('boom')};
-  const stop=()=>{tx('pkill -CONT -x mpv; pkill -x mpv',true);st.now=null;st.paused=false;store.set('boomNow',null);emit('boom')};
+  const stop=()=>{tx('pkill -CONT -x mpv; pkill -x mpv; pkill -f yt-dlp',true);st.now=null;st.paused=false;store.set('boomNow',null);emit('boom')};
   const walk=(o,out)=>{if(Array.isArray(o)){o.forEach(x=>walk(x,out));return}if(!o||typeof o!=='object')return;
     const v=o.videoRenderer;if(v&&v.videoId){const t=r=>r?(r.simpleText||(r.runs||[]).map(x=>x.text).join('')):'';
       out.push({label:t(v.title)||'(untitled)',sub:t(v.ownerText||v.longBylineText),kind:t(v.lengthText)||'live',url:'https://www.youtube.com/watch?v='+v.videoId})}
