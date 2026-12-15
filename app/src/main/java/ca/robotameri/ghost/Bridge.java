@@ -185,6 +185,29 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public boolean allFiles() {
+        if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+        return true;
+    }
+
+    @JavascriptInterface
+    public void askAllFiles() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        try {
+            Intent i = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + act.getPackageName()));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent j = new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION);
+                j.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                act.startActivity(j);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @JavascriptInterface
     public String readDoc(String rel) {
         return Docs.read(rel);
     }
