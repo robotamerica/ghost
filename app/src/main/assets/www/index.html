@@ -175,6 +175,7 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .jl{display:flex;flex-direction:column;gap:4px;margin-top:6px}
 .bnow{display:flex;gap:6px;align-items:center;margin-top:6px;min-height:34px}.bnow .bt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--acc)}.bnow .hk{min-height:34px;min-width:44px}
 .jr{display:flex;gap:8px;font-size:19px;min-width:0;width:100%;min-height:34px;align-items:center}
+.bhd{color:var(--dim);font-size:14px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.br .bn{color:var(--dim);width:2ch;flex:none;text-align:right}.br .bt2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}.br .bd{color:var(--dim);flex:none;font-size:14px}.br:active{color:var(--acc)}.berr{color:var(--acc);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
 .jr time{color:var(--acc);flex:none;font-size:15px}
 .jr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lg{font-size:19px;display:flex;flex-direction:column;gap:2px}
@@ -906,23 +907,48 @@ const MODS={
     paint();on('keys',paint);on('apps',paint);
   }},
   boom:{name:'boom',sizes:[2],mount(b,m){
-    b.innerHTML='<div class="screen"><form class="jf" id="bF" autocomplete="off"><input class="nowin" id="bI" type="text" enterkeyhint="search" placeholder="› search youtube · paste a url" aria-label="boom search"><button type="submit" class="jadd" aria-label="play">▶</button></form><div class="bnow" id="bN"></div><div class="jl" id="bL"></div></div>';
-    const I=$('#bI',b),L=$('#bL',b),N=$('#bN',b);
-    let now=store.get('boomNow',null),paused=false;
+    b.innerHTML='<div class="screen"><form class="jf" id="bF" autocomplete="off"><input class="nowin" id="bI" type="text" enterkeyhint="search" placeholder="› artist, song · or paste a url" aria-label="boom search"><button type="button" class="jadd" id="bX" aria-label="clear">×</button></form><div class="bnow" id="bN"></div><div class="bhd" id="bH"></div><div class="jl" id="bL"></div></div>';
+    const I=$('#bI',b),L=$('#bL',b),N=$('#bN',b),H=$('#bH',b);
+    let now=store.get('boomNow',null),paused=false,res=null,busy=false,seq=0,t=null,err='';
+    const LOG='/storage/emulated/0/Documents/ghost/boom/.play.log';
     const sq=x=>"'"+String(x).replace(/'/g,"'\\''")+"'";
     const hist=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/history.tsv'):null}catch(e){}
       const rows=(t||'').split('\n').filter(Boolean).map(l=>{const i=l.indexOf('\t');return i<0?null:{label:l.slice(0,i),url:l.slice(i+1)}}).filter(x=>x&&x.url).reverse();
       return rows.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,6)};
+    const walk=(o,out)=>{if(Array.isArray(o)){o.forEach(x=>walk(x,out));return}if(!o||typeof o!=='object')return;
+      const v=o.videoRenderer;if(v&&v.videoId){const tx=r=>r?(r.simpleText||(r.runs||[]).map(x=>x.text).join('')):'';
+        out.push({label:tx(v.title)||'(untitled)',ch:tx(v.ownerText||v.longBylineText),dur:tx(v.lengthText)||'live',url:'https://www.youtube.com/watch?v='+v.videoId})}
+      for(const k in o)walk(o[k],out)};
+    const search=async q=>{const my=++seq;busy=true;res=null;paint();
+      const r=await nat.fetch('https://www.youtube.com/results?hl=en&search_query='+encodeURIComponent(q));if(my!==seq)return;busy=false;
+      let out=[];try{const mm=(r.body||'').match(/ytInitialData\s*=\s*(\{.+?\});\s*<\/script>/s);if(mm)walk(JSON.parse(mm[1]),out)}catch(e){}
+      res={q,list:out.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,8),fail:!r.ok};paint()};
     const btn=(t,f)=>{const x=h('button','hk',t);x.type='button';x.addEventListener('click',f);return x};
+    const row=(x,i,f)=>{const r=h('button','jr br');r.type='button';r.append(h('span','bn',String(i+1)),h('span','bt2',x.label),h('span','bd',x.dur||'↺'));if(x.ch)r.title=x.ch;r.addEventListener('click',f);return r};
     const paint=()=>{m.led(now?(paused?'on':'blink'):'off');
-      N.replaceChildren(...(now?[h('span','bt',(paused?'❚❚ ':'▶ ')+now.label),btn(paused?'▶':'❚❚',()=>{paused=!paused;tx(paused?'pkill -STOP -x mpv':'pkill -CONT -x mpv',true);paint()}),btn('■',()=>{tx('pkill -x mpv',true);now=null;paused=false;store.set('boomNow',null);paint()})]:[h('span','dim','-- silence · search or pick from history --')]));
-      const hs=hist();L.replaceChildren(...(hs.length?hs.map(x=>{const r=h('button','jr');r.type='button';r.append(h('span','',x.label));r.addEventListener('click',()=>play(x.label,x.url,false));return r}):[h('span','dim','shared history lands in documents/ghost/boom')]))};
-    const play=(label,url,log)=>{if(!tx('pkill -x mpv; exec mpv --no-video --ytdl-format=bestaudio '+sq(url),true))return;
-      now={label,url};paused=false;store.set('boomNow',now);
+      N.replaceChildren(...(now?[h('span','bt',(paused?'❚❚ ':'▶ ')+now.label),btn(paused?'▶':'❚❚',()=>{paused=!paused;tx(paused?'pkill -STOP -x mpv':'pkill -CONT -x mpv',true);paint()}),btn('■',()=>{tx('pkill -x mpv',true);now=null;paused=false;store.set('boomNow',null);paint()})]
+        :err?[h('span','berr',err)]:(busy||res)?[]:[h('span','dim','-- silence · search or pick --')]));
+      if(busy){H.textContent='searching ▓▒░ “'+I.value.trim()+'”';L.replaceChildren();return}
+      if(res){H.textContent=res.fail?'no connection · try again':res.list.length+' found · “'+res.q+'” · tap to play';L.replaceChildren(...res.list.map((x,i)=>row(x,i,()=>play(x.label,x.url,true))));return}
+      const hs=hist();H.textContent=hs.length?'recent':'';L.replaceChildren(...(hs.length?hs.map((x,i)=>row(x,i,()=>play(x.label,x.url,false))):[h('span','dim','type to search youtube')]))};
+    const play=(label,url,log)=>{err='';
+      const cmd='L='+LOG+'; mkdir -p "${L%/*}" 2>/dev/null; : >"$L" 2>/dev/null || L=/dev/null; '+
+        'for b in mpv yt-dlp; do command -v $b >/dev/null || { echo "missing $b · pkg install mpv python && pip install yt-dlp" >"$L"; exit 1; }; done; '+
+        'pkill -x mpv; mpv --no-video --ytdl-format=bestaudio/best '+sq(url)+' >>"$L" 2>&1';
+      if(!tx(cmd,true))return;
+      now={label,url};paused=false;store.set('boomNow',now);I.value='';I.blur();res=null;
       if(log&&G&&G.writeDoc&&(!G.allFiles||G.allFiles()))try{G.writeDoc('boom/history.tsv',label.replace(/[\t\n]/g,' ')+'\t'+url+'\n',true)}catch(e){}
-      toast('boom · '+label);paint()};
-    const go=()=>{const q=I.value.trim();if(!q)return;I.value='';I.blur();/^https?:\/\//.test(q)?play(q,q,true):play(q,'ytdl://ytsearch1:'+q,true)};
-    $('#bF',b).addEventListener('submit',e=>{e.preventDefault();go()});
+      toast('boom · '+label);paint();
+      setTimeout(()=>{let l='';try{l=G&&G.readDoc?G.readDoc('boom/.play.log')||'':''}catch(e){}
+        const bad=l.split('\n').filter(x=>/missing|error|failed|unable/i.test(x)).pop();
+        if(bad&&now&&now.url===url){err='✕ '+bad.replace(/^\[[^\]]*\]\s*/,'').slice(0,80);now=null;store.set('boomNow',null);paint()}},7000)};
+    I.addEventListener('input',()=>{clearTimeout(t);const q=I.value.trim();
+      if(!q){seq++;busy=false;res=null;paint();return}
+      if(/^https?:\/\//.test(q)){res={q,list:[{label:q,url:q,dur:'url'}]};paint();return}
+      if(q.length>1)t=setTimeout(()=>search(q),600)});
+    $('#bF',b).addEventListener('submit',e=>{e.preventDefault();clearTimeout(t);const q=I.value.trim();if(!q)return;
+      if(res&&res.q===q&&res.list[0])play(res.list[0].label,res.list[0].url,true);else if(/^https?:\/\//.test(q))play(q,q,true);else search(q)});
+    $('#bX',b).addEventListener('click',()=>{I.value='';seq++;busy=false;res=null;err='';paint()});
     m.aux('stop',()=>{tx('pkill -x mpv',true);now=null;store.set('boomNow',null);paint()});
     paint();on('resume',paint);
   }},
