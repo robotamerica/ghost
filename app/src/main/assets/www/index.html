@@ -712,10 +712,12 @@ const BOOM=(()=>{
     return rows.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,n||20)};
   const D='/storage/emulated/0/Documents/ghost/boom',Q=D+'/.phone-queue',P=D+'/.phone-pos';
   const clean=x=>String(x||'').replace(/[\t\n\r]/g,' ');
-  const LOOP='L='+LOG+'; Q='+Q+'; P='+P+'; f=0; while :; do i=$(cat "$P" 2>/dev/null || echo 0); n=$(wc -l < "$Q"); [ "$i" -lt 0 ] && i=0; [ "$i" -ge "$n" ] && break; '+
-    'line=$(sed -n "$((i+1))p" "$Q"); u=$(printf "%s" "$line" | cut -f2); t=$(printf "%s" "$line" | cut -f1); echo $((i+1)) > "$P"; echo "▸ $((i+1))/$n $t" >> "$L"; s=$(date +%s); c=$(wc -l < "$L"); '+
+  const T0=D+'/.phone-t0',SS=D+'/.phone-start';
+  const LOOP='L='+LOG+'; Q='+Q+'; P='+P+'; T0='+T0+'; S=$(cat '+SS+' 2>/dev/null); rm -f '+SS+'; f=0; while :; do i=$(cat "$P" 2>/dev/null || echo 0); n=$(wc -l < "$Q"); [ "$i" -lt 0 ] && i=0; [ "$i" -ge "$n" ] && break; '+
+    'line=$(sed -n "$((i+1))p" "$Q"); u=$(printf "%s" "$line" | cut -f2); t=$(printf "%s" "$line" | cut -f1); echo $((i+1)) > "$P"; echo "▸ $((i+1))/$n $t" >> "$L"; s=$(date +%s); c=$(wc -l < "$L"); echo $((s-${S:-0})) > "$T0"; '+
+    'if [ "${S:-0}" -gt 3 ] 2>/dev/null; then mpv --no-video --ytdl-format=bestaudio/best --start=$S --force-media-title="$t" "${u#ytdl://}" >>"$L" 2>&1 || { [ $(( $(date +%s) - s )) -lt 6 ] && { echo "$((s))" > "$T0"; yt-dlp --no-playlist -q --no-warnings -f bestaudio/best -o - "${u#ytdl://}" 2>>"$L" | mpv --no-video --force-media-title="$t" - >>"$L" 2>&1; }; }; S=0; else '+
     'case "$u" in *youtu*|ytsearch*) yt-dlp --no-playlist -q --no-warnings -f bestaudio/best -o - "${u#ytdl://}" 2>>"$L" | mpv --no-video --force-media-title="$t" - >>"$L" 2>&1 ;; '+
-    '*) mpv --no-video --ytdl-format=bestaudio/best "$u" >>"$L" 2>&1 ;; esac; '+
+    '*) mpv --no-video --ytdl-format=bestaudio/best "$u" >>"$L" 2>&1 ;; esac; fi; '+
     'if [ $(( $(date +%s) - s )) -lt 4 ] && tail -n +$((c+1)) "$L" | grep -qiE "error|failed|403"; then f=$((f+1)); else f=0; fi; [ $f -ge 3 ] && { echo "ERROR: stopped · 3 tracks failed in a row" >> "$L"; break; }; done; echo "-- end of queue --" >> "$L"';
   const KILL="pkill -f 'ghost-boom-loo[p]'; pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp";
   const readQ=()=>{let q=null,p=null;try{q=G&&G.readDoc?G.readDoc('boom/.phone-queue'):null;p=G&&G.readDoc?G.readDoc('boom/.phone-pos'):null}catch(e){}
@@ -725,11 +727,11 @@ const BOOM=(()=>{
     const cur=r.list[Math.max(0,r.pos-1)],nx=r.list[r.pos];const was=st.now.label;
     st.now={...st.now,label:cur.label,url:cur.url,i:r.pos,n:r.list.length,next:nx?nx.label:''};if(was!==cur.label||!st.now.n)store.set('boomNow',st.now);emit('boom')};
   setInterval(()=>{if(st.now&&!st.paused&&document.visibilityState!=='hidden')sync()},4000);
-  const start=(items,log=true)=>{st.err='';items=items.filter(x=>x&&x.url);if(!items.length)return false;
+  const start=(items,log=true,off=0)=>{st.err='';items=items.filter(x=>x&&x.url);if(!items.length)return false;off=Math.max(0,Math.floor(+off||0));
     const body=items.map(x=>sq(clean(x.label)+'\t'+x.url)).join(' ');
     const cmd='L='+LOG+'; mkdir -p '+D+' 2>/dev/null; : >"$L" 2>/dev/null || L=/dev/null; '+
       'for b in mpv yt-dlp; do command -v $b >/dev/null || { echo "missing $b · pkg install mpv python && pip install yt-dlp" >"$L"; exit 1; }; done; '+
-      KILL+'; printf "%s\\n" '+body+' > '+Q+'; echo 0 > '+P+'; exec bash -c '+sq(LOOP)+' "ghost-boom-$(echo loop)"';
+      KILL+'; printf "%s\\n" '+body+' > '+Q+'; echo 0 > '+P+'; echo '+off+' > '+SS+'; exec bash -c '+sq(LOOP)+' "ghost-boom-$(echo loop)"';
     if(!tx(cmd,true,true))return false;
     const it=items[0];st.now={label:it.label,url:it.url,sub:it.sub||'',i:1,n:items.length,next:items[1]?items[1].label:''};st.paused=false;store.set('boomNow',st.now);
     if(log&&G&&G.writeDoc&&(!G.allFiles||G.allFiles()))try{G.writeDoc('boom/history.tsv',clean(it.label)+'\t'+it.url+'\n',true)}catch(e){}
@@ -742,7 +744,22 @@ const BOOM=(()=>{
   const add=it=>{if(!st.now)return start([it]);tx('printf "%s\\n" '+sq(clean(it.label)+'\t'+it.url)+' >> '+Q,true,true);st.now={...st.now,n:(st.now.n||1)+1,next:st.now.next||it.label};emit('boom');toast('queued · '+it.label);return true};
   const next=()=>{if(!st.now)return;st.paused=false;tx("pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp",true,true);setTimeout(sync,1500)};
   const prev=()=>{if(!st.now)return;st.paused=false;tx('P='+P+'; i=$(cat "$P"); i=$((i-2)); [ $i -lt 0 ] && i=0; echo $i > "$P"; pkill -CONT -x mpv; pkill -x mpv; pkill -x yt-dlp',true,true);setTimeout(sync,1500)};
-  const pause=()=>{if(!st.now)return;st.paused=!st.paused;tx(st.paused?'pkill -STOP -x mpv':'pkill -CONT -x mpv',true,true);emit('boom')};
+  const pause=()=>{if(!st.now)return;st.paused=!st.paused;
+    if(st.paused){st.pauseAt=Date.now();tx('pkill -STOP -x mpv',true,true)}
+    else{const d=Math.round((Date.now()-(st.pauseAt||Date.now()))/1000);tx('pkill -CONT -x mpv; T='+T0+'; t=$(cat "$T" 2>/dev/null) && echo $((t+'+d+')) > "$T"',true,true)}
+    emit('boom')};
+  const offset=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/.phone-t0'):null}catch(e){}const t0=parseInt(t||'0',10);if(!t0)return 0;
+    return Math.max(0,Math.floor(Date.now()/1000)-t0-(st.paused?Math.round((Date.now()-(st.pauseAt||Date.now()))/1000):0))};
+  const handoff=()=>{if(!st.now)return false;if(!G||!G.writeDoc||(G.allFiles&&!G.allFiles())){toast('hand-off needs all-files access · rack › mac');return false}
+    const r=readQ();const list=r&&r.list.length?r.list.slice(Math.max(0,r.pos-1)):[{label:st.now.label,url:st.now.url}];
+    const body=Math.floor(Date.now()/1000)+'\t'+offset()+'\n'+list.map(x=>clean(x.label)+'\t'+x.url).join('\n')+'\n';
+    try{G.writeDoc('boom/handoff-mac.tsv',body,false)}catch(e){toast('hand-off failed');return false}
+    stop();toast('sent to the mac · '+list.length+(list.length>1?' songs':' song'));return true};
+  const takeHandoff=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/handoff-phone.tsv'):null}catch(e){}if(!t||!t.trim())return;
+    const ls=t.split('\n').filter(Boolean),[ts,off]=ls[0].split('\t');const n=parseInt(ts,10)||0;
+    if(n<=store.get('hoDone',0)||Date.now()/1000-n>900)return;store.set('hoDone',n);try{G.writeDoc('boom/handoff-phone.tsv','',false)}catch(e){}
+    const items=ls.slice(1).map(l=>{const k=l.indexOf('\t');return k<0?null:{label:l.slice(0,k),url:l.slice(k+1)}}).filter(Boolean);
+    if(start(items,false,+off+Math.max(0,Math.floor(Date.now()/1000)-n)))toast('picked up from the mac · '+items[0].label)};
   const stop=()=>{tx('echo 99999 > '+P+'; '+KILL,true,true);st.now=null;st.paused=false;store.set('boomNow',null);emit('boom')};
   const album=async url=>{const r=await nat.fetch(url);if(!r.ok)return null;
     try{const d=new DOMParser().parseFromString(r.body||'','text/html');const el=d.querySelector('[data-tralbum]');if(!el)return null;
@@ -777,9 +794,11 @@ const BOOM=(()=>{
     return out.slice(0,20)};
   const peer=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/now-mac.tsv'):null}catch(e){}if(!t)return null;
     const p=t.trim().split('\t');if(p.length<4||p[1]==='stopped')return null;if(Date.now()/1000-(+p[0]||0)>180)return null;
-    return {paused:p[1]==='true',label:p[2]||p[3],url:p[3]}};
-  setInterval(()=>{if(document.visibilityState!=='hidden')emit('boompeer')},10000);
-  return {st,hist,play,start,add,next,prev,pause,stop,yt,bc,album,sync,peer};
+    const pos=+p[4]||0,age=Math.max(0,Date.now()/1000-(+p[0]||0));
+    return {paused:p[1]==='true',label:p[2]||p[3],url:p[3],at:Math.floor(pos+(p[1]==='true'?0:age))}};
+  setInterval(()=>{if(document.visibilityState!=='hidden'){takeHandoff();emit('boompeer')}},6000);
+  on('resume',()=>setTimeout(takeHandoff,400));setTimeout(takeHandoff,2500);
+  return {st,hist,play,start,add,next,prev,pause,stop,yt,bc,album,sync,peer,handoff,takeHandoff};
 })();
 
 const boomSheet=(()=>{
@@ -1065,11 +1084,11 @@ const MODS={
     b.innerHTML='<div class="screen bm"><button type="button" class="jr bpeer" id="bP" hidden></button><div class="np" id="bN"></div><div class="bbars" id="bB" hidden></div><div class="sub" id="bU"></div><button type="button" class="sbar" id="bS"><b>⌕</b><span>search youtube · bandcamp</span></button></div>';
     const N=$('#bN',b),U=$('#bU',b),PB=$('#bP',b),BB=$('#bB',b);let pr=null;
     BB.append(...Array.from({length:24},(_,i)=>{const x=h('i',i%5===2?'a':'');x.style.animationDuration=(0.7+((i*37)%11)/10)+'s';x.style.animationDelay=(-(i*0.13))+'s';return x}));
-    PB.addEventListener('click',()=>{if(pr&&BOOM.play({label:pr.label,url:pr.url}))toast('playing here · '+pr.label)});
+    PB.addEventListener('click',()=>{if(pr&&BOOM.start([{label:pr.label,url:pr.url}],false,pr.at))toast('joining the mac · '+pr.label)});
     const peerPaint=()=>{pr=BOOM.peer();PB.hidden=!pr;BB.hidden=!BOOM.st.now&&!(pr&&!pr.paused);if(pr)PB.replaceChildren(h('span','pk',(pr.paused?'❚❚':'▓')+' mac ▸'),h('span','',pr.label),h('span','ph','↧ here'))};
     const btn=(t,f)=>{const x=h('button','hk',t);x.type='button';x.addEventListener('click',e=>{e.stopPropagation();f()});return x};
     const paint=()=>{const s=BOOM.st;m.led(s.now?(s.paused?'on':'blink'):'off');BB.hidden=!s.now&&!(pr&&!pr.paused);BB.classList.toggle('still',!!(s.now&&s.paused));
-      if(s.now){N.replaceChildren(h('span','bt',(s.paused?'❚❚ ':'▶ ')+s.now.label),btn('⏮',BOOM.prev),btn(s.paused?'▶':'❚❚',BOOM.pause),btn('⏭',BOOM.next),btn('■',BOOM.stop));
+      if(s.now){N.replaceChildren(h('span','bt',(s.paused?'❚❚ ':'▶ ')+s.now.label),btn('⏮',BOOM.prev),btn(s.paused?'▶':'❚❚',BOOM.pause),btn('⏭',BOOM.next),btn('■',BOOM.stop),btn('⇢',BOOM.handoff));
         U.textContent=(s.now.n>1?s.now.i+'/'+s.now.n+' · next › '+(s.now.next||'end of queue'):(s.now.sub||'boom · termux mpv'))}
       else{const last=BOOM.hist(1)[0];N.replaceChildren(h('span',s.err?'bt berr':'dim',s.err||'-- silence --'));
         U.replaceChildren();if(last){const r=h('button','jr');r.type='button';r.append(h('span','','↺ '+last.label));r.addEventListener('click',()=>BOOM.play(last,false));U.append(r)}}};
