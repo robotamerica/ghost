@@ -188,7 +188,7 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .bsT{display:flex;border-bottom:1px solid var(--edge)}
 .bsT button{flex:1;min-height:46px;font:12px var(--sk);text-transform:uppercase;color:var(--dim);border-bottom:3px solid transparent}
 .bsT button.on{color:var(--acc);border-bottom-color:var(--acc)}
-.bsS{padding:8px 12px 2px;font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bsS{padding:8px 12px 6px;font-size:14px;line-height:1.5;min-height:2.2em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bsL .bi{display:flex;gap:10px;align-items:center;width:100%;min-height:62px;padding:6px 0;border-bottom:1px dashed color-mix(in srgb,var(--edge) 60%,transparent);text-align:left}
 .bsL .bi .bn{color:var(--dim);width:2ch;flex:none;text-align:right;font-size:15px}
 .bsL .bi .bx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
@@ -783,14 +783,17 @@ const BOOM=(()=>{
     return out.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,20)};
   const bc=async q=>{const r=await nat.fetch('https://bandcamp.com/search?q='+encodeURIComponent(q));
     if(!r.ok)return {fail:'bandcamp · '+(r.status?'http '+r.status:(r.error||'no connection'))};
-    const s=r.body||'',out=[],seen=new Set(),ent=x=>{const t=document.createElement('textarea');t.innerHTML=x;return t.value},txt=x=>ent(x.replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
+    const s=(r.body||'').replace(/\\\//g,'/').replace(/&quot;/g,'"').replace(/&amp;/g,'&'),out=[],seen=new Set(),ent=x=>{const t=document.createElement('textarea');t.innerHTML=x;return t.value},txt=x=>ent(x.replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
     const re=/https?:\/\/([\w-]+)\.bandcamp\.com\/(album|track)\/[\w-]+/g;let m;
     while((m=re.exec(s))){const url=m[0];if(seen.has(url))continue;seen.add(url);const seg=s.slice(re.lastIndex,re.lastIndex+1500);
       let at='';const are=new RegExp(url.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'[^"]*"[^>]*>([\\s\\S]*?)<\\/a>','g');let a;
       while((a=are.exec(s))){const t=txt(a[1]);if(t&&!/bandcamp\.com/.test(t)){at=t;break}}
       const by=s.slice(re.lastIndex,re.lastIndex+2500).match(/(?:by|from)\s+[^<]{1,80}/);
       out.push({label:at||url.split('/').pop().replace(/-/g,' '),sub:by?txt(by[0]):m[1],kind:m[2],url})}
-    if(!out.length)return {fail:'bandcamp sent no results · paste an album url instead'};
+    if(!out.length){const f=await nat.fetch('https://bandcamp.com/api/fuzzysearch/1/autocomplete?q='+encodeURIComponent(q));
+      try{const j=JSON.parse(f.body||'{}'),rs=(j.auto&&j.auto.results)||j.results||[];
+        rs.forEach(x=>{const u=x.url||x.item_url_path||'';const k=x.type==='a'?'album':x.type==='t'?'track':'';if(k&&/^https?:\/\//.test(u)&&!seen.has(u)){seen.add(u);out.push({label:x.name,sub:x.band_name?'by '+x.band_name:'',kind:k,url:u.split('?')[0]})}})}catch(e){}}
+    if(!out.length)return {fail:'bandcamp sent no results ('+Math.round(s.length/1024)+' kb, http '+r.status+') · paste an album url instead'};
     return out.slice(0,20)};
   const peer=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/now-mac.tsv'):null}catch(e){}if(!t)return null;
     const p=t.trim().split('\t');if(p.length<4||p[1]==='stopped')return null;if(Date.now()/1000-(+p[0]||0)>180)return null;
@@ -1085,7 +1088,9 @@ const MODS={
     const N=$('#bN',b),U=$('#bU',b),PB=$('#bP',b),BB=$('#bB',b);let pr=null;
     BB.append(...Array.from({length:24},(_,i)=>{const x=h('i',i%5===2?'a':'');x.style.animationDuration=(0.7+((i*37)%11)/10)+'s';x.style.animationDelay=(-(i*0.13))+'s';return x}));
     PB.addEventListener('click',()=>{if(pr&&BOOM.start([{label:pr.label,url:pr.url}],false,pr.at))toast('joining the mac · '+pr.label)});
-    const peerPaint=()=>{pr=BOOM.peer();PB.hidden=!pr;BB.hidden=!BOOM.st.now&&!(pr&&!pr.paused);if(pr)PB.replaceChildren(h('span','pk',(pr.paused?'❚❚':'▓')+' mac ▸'),h('span','',pr.label),h('span','ph','↧ here'))};
+    const peerPaint=()=>{pr=BOOM.peer();
+      if(!pr&&G&&G.allFiles&&!G.allFiles()){PB.hidden=false;PB.replaceChildren(h('span','pk','▓ mac'),h('span','','allow all-files access to see it'),h('span','ph','grant'));PB.onclick=()=>G.askAllFiles();return}
+      PB.onclick=null;PB.hidden=!pr;BB.hidden=!BOOM.st.now&&!(pr&&!pr.paused);if(pr)PB.replaceChildren(h('span','pk',(pr.paused?'❚❚':'▓')+' mac ▸'),h('span','',pr.label),h('span','ph','↧ here'))};
     const btn=(t,f)=>{const x=h('button','hk',t);x.type='button';x.addEventListener('click',e=>{e.stopPropagation();f()});return x};
     const paint=()=>{const s=BOOM.st;m.led(s.now?(s.paused?'on':'blink'):'off');BB.hidden=!s.now&&!(pr&&!pr.paused);BB.classList.toggle('still',!!(s.now&&s.paused));
       if(s.now){N.replaceChildren(h('span','bt',(s.paused?'❚❚ ':'▶ ')+s.now.label),btn('⏮',BOOM.prev),btn(s.paused?'▶':'❚❚',BOOM.pause),btn('⏭',BOOM.next),btn('■',BOOM.stop),btn('⇢',BOOM.handoff));

@@ -627,8 +627,10 @@ public class Bridge {
                     c.setConnectTimeout(8000);
                     c.setReadTimeout(12000);
                     c.setInstanceFollowRedirects(false);
-                    c.setRequestProperty("User-Agent", "ghost-rack/0.2 (rss)");
-                    c.setRequestProperty("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml, */*");
+                    boolean page = target.contains("bandcamp.com") || target.contains("youtube.com");
+                    c.setRequestProperty("User-Agent", page ? "Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36" : "ghost-rack/0.2 (rss)");
+                    c.setRequestProperty("Accept", page ? "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8" : "application/rss+xml, application/atom+xml, application/xml, text/xml, */*");
+                    if (page) c.setRequestProperty("Accept-Language", "en");
                     code = c.getResponseCode();
                     if (code >= 300 && code < 400 && c.getHeaderField("Location") != null) {
                         target = new URL(new URL(target), c.getHeaderField("Location")).toString();
