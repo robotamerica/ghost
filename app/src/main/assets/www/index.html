@@ -309,6 +309,7 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 </div>
 
 <style>
+.etab{position:fixed;top:50%;width:2px;height:120px;margin-top:-60px;background:var(--edge);opacity:.55;z-index:5;pointer-events:none}.etab.l{left:0}.etab.r{right:0}
 .sheet{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;transform:translateY(103%);transition:transform .26s cubic-bezier(.2,.9,.3,1)}
 .sheet.on{transform:none}
 .dh{display:flex;gap:8px;align-items:center;padding:calc(var(--sat) + 10px) 12px 10px;border-bottom:1px solid var(--edge);background:linear-gradient(180deg,var(--plate),var(--plate2));color:var(--pin)}
@@ -1269,6 +1270,9 @@ function rackSheet(){
     b.append(mc);
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
+    b.append(h('div','sec','// edges · swipe in from the side, middle of the screen'));const ed=h('div','row');
+    const eb=s=>{const bt=tgl((s==='L'?'◀ left · ':'right ▶ · ')+edgeName(s),false,()=>{closeSheet();setTimeout(()=>edgePick(s,rackSheet),280)});return bt};
+    ed.append(eb('L'),eb('R'));b.append(ed);
     b.append(h('div','sec','// modules'));const ml=h('div');b.append(ml);
     const paint=()=>{const l=fullLayout();ml.replaceChildren(...l.map((x,i)=>{const d=MODS[x.id],r=h('div','mrow'+(x.off?' off':''));
       const up=h('button','','↑'),dn=h('button','','↓'),sz=h('button','',x.w+'u'),pw=h('button','',x.off?'off':'on');for(const q of[up,dn,sz,pw])q.type='button';
@@ -1495,6 +1499,23 @@ const tty=(()=>{
 press($('#kTty'),()=>tty.open(),()=>run('notify'));
 press($('#kApps'),()=>drawer.open(),()=>{drawer.open();setTimeout(()=>$('#dq').focus(),260)});
 press($('#kRack'),()=>rackSheet(),()=>setEdit(!document.body.classList.contains('edit')));
+const EDGES={L:['edgeL','com.whatsapp','whatsapp','left'],R:['edgeR','org.mozilla.firefox','firefox','right']};
+const edgeApp=side=>{const[k,d,n]=EDGES[side];let v=store.get(k,null);
+  if(v===null){const a=apps.find(x=>x.pkg===d)||apps.find(x=>x.label.toLowerCase().includes(n));v=a?a.pkg:d}return v};
+const edgeName=side=>{const p=edgeApp(side);return p==='off'?'off':label(p).toLowerCase()};
+function edgePick(side,done){const[k,,,nm]=EDGES[side];
+  openSheet('edge · swipe in from the '+nm,b=>{b.append(h('div','sec','// now · '+edgeName(side)));const ls=h('div','ls');
+    const pick=v=>{store.set(k,v);toast(nm+' edge · '+(v==='off'?'off':label(v).toLowerCase()));closeSheet();if(done)setTimeout(done,300)};
+    const off=h('button','','off');off.type='button';off.append(h('small','','no app on this edge'));off.addEventListener('click',()=>pick('off'));ls.append(off);
+    for(const a of apps){const bt=h('button','',a.label.toLowerCase());bt.type='button';if(a.pkg===edgeApp(side))bt.setAttribute('aria-pressed','true');bt.addEventListener('click',()=>pick(a.pkg));ls.append(bt)}
+    b.append(ls)})}
+{let sx=null,sy=0,side=null;const band=100;
+  const busy=()=>sheet.classList.contains('on')||drawer.isOpen()||tty.isOpen()||jotEd.isOpen()||(typeof boomSheet!=='undefined'&&boomSheet.isOpen())||document.body.classList.contains('edit');
+  document.addEventListener('touchstart',e=>{sx=null;if(e.touches.length!==1||busy())return;const t=e.touches[0],W=innerWidth,H=innerHeight;
+    if(Math.abs(t.clientY-H/2)>band)return;side=t.clientX<30?'L':t.clientX>W-30?'R':null;if(side){sx=t.clientX;sy=t.clientY}},{passive:true,capture:true});
+  document.addEventListener('touchend',e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy),s=side;sx=null;
+    if(dy>90)return;if(!((s==='L'&&dx>60)||(s==='R'&&dx<-60)))return;const p=edgeApp(s);if(!p||p==='off')return;nat.buzz();launch(p)},{passive:true,capture:true});
+  const tab=s=>{const d=h('div','etab '+s);d.setAttribute('aria-hidden','true');document.body.append(d)};tab('l');tab('r')}
 {let y0=null;const dock=$('.dock');dock.addEventListener('pointerdown',e=>{y0=e.clientY});dock.addEventListener('pointerup',e=>{if(y0!=null&&y0-e.clientY>50)drawer.open();y0=null})}
 {let y0=null;rack.addEventListener('touchstart',e=>{y0=rack.scrollTop<=0?e.touches[0].clientY:null},{passive:true});rack.addEventListener('touchend',e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>90)run('notify');y0=null},{passive:true})}
 

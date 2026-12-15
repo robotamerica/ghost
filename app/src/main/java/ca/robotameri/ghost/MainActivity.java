@@ -125,7 +125,19 @@ public class MainActivity extends Activity {
 
         setContentView(web);
         edgeToEdge();
+        web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> edgeBands());
         web.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    private void edgeBands() {
+        if (Build.VERSION.SDK_INT < 29 || web == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int w = web.getWidth(), h = web.getHeight(), band = (int) (200 * d), edge = (int) (32 * d), top = h / 2 - band / 2;
+        if (w <= 0 || h <= 0) return;
+        java.util.List<android.graphics.Rect> rs = new java.util.ArrayList<>();
+        rs.add(new android.graphics.Rect(0, top, edge, top + band));
+        rs.add(new android.graphics.Rect(w - edge, top, w, top + band));
+        web.setSystemGestureExclusionRects(rs);
     }
 
     @SuppressWarnings("deprecation")
