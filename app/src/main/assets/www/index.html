@@ -758,12 +758,15 @@ const BOOM=(()=>{
     if(!out.length)return {fail:/consent|before you continue/i.test(body)?'youtube asked for cookie consent':'youtube sent no results ('+Math.round(body.length/1024)+' kb)'};
     return out.filter((x,i,a)=>a.findIndex(y=>y.url===x.url)===i).slice(0,20)};
   const bc=async q=>{const r=await nat.fetch('https://bandcamp.com/search?q='+encodeURIComponent(q));
-    if(!r.ok)return {fail:'bandcamp · '+(r.status?'http '+r.status:(r.error||'no connection'))};const out=[];try{const d=new DOMParser().parseFromString(r.body||'','text/html');
-      d.querySelectorAll('li.searchresult').forEach(li=>{const ty=(li.querySelector('.itemtype')||{}).textContent||'';const kind=ty.trim().toLowerCase();
-        if(kind!=='album'&&kind!=='track')return;const a=li.querySelector('.heading a');if(!a)return;
-        const href=(a.getAttribute('href')||'').split('?')[0];if(!/^https?:\/\//.test(href))return;
-        const sub=((li.querySelector('.subhead')||{}).textContent||'').replace(/\s+/g,' ').trim();
-        out.push({label:a.textContent.replace(/\s+/g,' ').trim(),sub,kind,url:href})})}catch(e){}
+    if(!r.ok)return {fail:'bandcamp · '+(r.status?'http '+r.status:(r.error||'no connection'))};
+    const s=r.body||'',out=[],seen=new Set(),ent=x=>{const t=document.createElement('textarea');t.innerHTML=x;return t.value},txt=x=>ent(x.replace(/<[^>]+>/g,' ')).replace(/\s+/g,' ').trim();
+    const re=/https?:\/\/([\w-]+)\.bandcamp\.com\/(album|track)\/[\w-]+/g;let m;
+    while((m=re.exec(s))){const url=m[0];if(seen.has(url))continue;seen.add(url);const seg=s.slice(re.lastIndex,re.lastIndex+1500);
+      let at='';const are=new RegExp(url.replace(/[.*+?^${}()|[\]\\\/]/g,'\\$&')+'[^"]*"[^>]*>([\\s\\S]*?)<\\/a>','g');let a;
+      while((a=are.exec(s))){const t=txt(a[1]);if(t&&!/bandcamp\.com/.test(t)){at=t;break}}
+      const by=s.slice(re.lastIndex,re.lastIndex+2500).match(/(?:by|from)\s+[^<]{1,80}/);
+      out.push({label:at||url.split('/').pop().replace(/-/g,' '),sub:by?txt(by[0]):m[1],kind:m[2],url})}
+    if(!out.length)return {fail:'bandcamp sent no results · paste an album url instead'};
     return out.slice(0,20)};
   return {st,hist,play,start,add,next,prev,pause,stop,yt,bc,album,sync};
 })();
