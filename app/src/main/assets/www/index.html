@@ -76,6 +76,18 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 .hk:active,.hk.down{transform:translateY(3px);box-shadow:inset 0 -1px 0 rgba(0,0,0,.4)}
 .hk b{font:400 24px/1 var(--vt);text-transform:none}
 .dim{color:var(--sdim)}
+.haunt{padding:6px 4px 2px}
+.haunt svg{display:block;width:100%;height:auto;-webkit-tap-highlight-color:transparent;user-select:none}
+#gg{position:fixed;left:0;top:0;z-index:45;width:48px;height:39px;touch-action:none;-webkit-tap-highlight-color:transparent;filter:drop-shadow(0 0 10px color-mix(in srgb,var(--acc) 45%,transparent));transition:transform 2.6s ease-in-out}
+#gg.drag{transition:none}
+#gg .bob{animation:ggbob 3.4s ease-in-out infinite}
+#gg svg{display:block}
+#gg .ey{animation:ggeye 4.5s infinite;transform-origin:8px 5px}
+@keyframes ggbob{50%{transform:translateY(-6px)}}
+@keyframes ggeye{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.15)}}
+#ggb{position:fixed;z-index:46;max-width:64vw;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--acc);padding:6px 10px;font-size:16px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .25s;text-transform:lowercase}
+#ggb.on{opacity:1}
+html.paper #gg{filter:none}
 .glitch{animation:gl .35s steps(4)}
 @keyframes gl{0%{transform:translate(3px,-1px);filter:hue-rotate(40deg)}25%{transform:translate(-4px,1px);clip-path:inset(10% 0 40% 0)}50%{transform:translate(2px,0);clip-path:inset(50% 0 5% 0)}75%{transform:translate(-1px,1px);filter:invert(1)}100%{transform:none}}
 </style>
@@ -1104,13 +1116,21 @@ const MODS={
     paint();peerPaint();on('boom',paint);on('boompeer',peerPaint);on('resume',()=>{BOOM.sync();paint();peerPaint()});
   }},
 
+  haunt:{name:'haunt',sizes:[2],mount(b,m){
+    houseFX();const box=h('div','screen haunt');b.append(box);
+    const paint=()=>{const r=document.documentElement,cs=getComputedStyle(r),v=k=>cs.getPropertyValue(k).trim().replace('#',''),plain=r.classList.contains('plain'),paper=r.classList.contains('paper');
+      const C={bg:v(plain?'--bg':'--scr'),ink:v('--sink'),dim:v('--sdim'),acc:v('--acc')};let seed=7,st='';const rnd=()=>((seed=(seed*16807)%2147483647)/2147483647);
+      for(let i=0;i<22;i++){const x=-4+rnd()*416,y=-40+rnd()*120,c=rnd()<0.15?'+':rnd()<0.5?'·':'.';if(x>250&&x<330&&y>-20)continue;if(x>140&&x<215&&y>0)continue;st+=`<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" fill="#${C.dim}" fill-opacity="${(0.25+rnd()*0.4).toFixed(2)}" font-size="12">${c}</text>`}
+      box.innerHTML=`<svg viewBox="-4 -44 416 288" xmlns="http://www.w3.org/2000/svg" font-family="inherit">${st}${houseSVG(1,0.5,0.5,C,paper,true)}</svg>`;m.led('on')};
+    paint();on('theme',paint);
+  }},
   log:{name:'log',sizes:[1,2],off:true,mount(b){
     b.innerHTML='<div class="screen lg" id="lg"></div>';
     const paint=()=>{const l=store.get('log',[]).slice(-5);$('#lg',b).replaceChildren(...(l.length?l.map(x=>h('span','',x)):[h('span','dim','log <line> in the terminal')]))};
     paint();on('log',paint);
   }}
 };
-const DEFAULT_LAYOUT=[{id:'clock',w:2},{id:'sys',w:1},{id:'quick',w:1},{id:'light',w:2},{id:'signals',w:2},{id:'feeds',w:2},{id:'vision',w:2},{id:'focus',w:1},{id:'jot',w:1},{id:'boom',w:2},{id:'often',w:1},{id:'patch',w:2},{id:'log',w:1,off:true},{id:'media',w:2,off:true}];
+const DEFAULT_LAYOUT=[{id:'clock',w:2},{id:'sys',w:1},{id:'quick',w:1},{id:'light',w:2},{id:'signals',w:2},{id:'feeds',w:2},{id:'vision',w:2},{id:'focus',w:1},{id:'jot',w:1},{id:'boom',w:2},{id:'often',w:1},{id:'patch',w:2},{id:'log',w:1,off:true},{id:'media',w:2,off:true},{id:'haunt',w:2,off:true}];
 
 function grantBox(msg){const d=h('div','nosig');const bt=h('button','','patch access');bt.type='button';press(bt,()=>nat.settings(S.notif));d.append(h('span','',msg),bt);return d}
 
@@ -1270,6 +1290,11 @@ function rackSheet(){
     b.append(mc);
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
+    b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
+    hr.append(tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
+      tgl('shell glitches',fx.shell,bt=>{fx.shell=!fx.shell;bt.setAttribute('aria-pressed',fx.shell);applyFx()}),
+      tgl('haunted house',!fullLayout().find(x=>x.id==='haunt').off,bt=>{const l=fullLayout(),x=l.find(x=>x.id==='haunt');x.off=!x.off;bt.setAttribute('aria-pressed',!x.off);saveLayout(l)}));
+    b.append(hr);
     b.append(h('div','sec','// edges · swipe in from the side, middle of the screen'));const ed=h('div','row');
     const eb=s=>{const bt=tgl((s==='L'?'◀ left · ':'right ▶ · ')+edgeName(s),false,()=>{closeSheet();setTimeout(()=>edgePick(s,rackSheet),280)});return bt};
     ed.append(eb('L'),eb('R'));b.append(ed);
@@ -1588,6 +1613,146 @@ function todayWrite(){if(!tdFiles())return;let t=tdRead(ymd());if(t==null)t=tdNe
   const txt=out.join('\n');try{G.writeDoc(tdRel(ymd()),txt,false);TODAY.last=txt}catch(e){}}
 {const before=store.set;store.set=(k,v)=>{before(k,v);if(!syncing&&(k==='now'||k==='todo')){clearTimeout(TODAY.wT);TODAY.wT=setTimeout(todayWrite,500)}}}
 on('resume',()=>setTimeout(todayPull,300));setInterval(()=>{if(document.visibilityState!=='hidden')todayPull()},5000);setTimeout(todayPull,1600);
+const HOUSE = {
+  w: 408, h: 216,
+  lines: ["M8 216H400", "M4 219H404", "M52 216V44", "M52 120L22 54", "M52 100L80 38", "M52 140L88 90", "M52 80L64 54", "M37 87L27 84",
+    "M84 152V216", "M144 152V216", "M208 152V216", "M270 152V216", "M78 152H276", "M78 152L114 90L150 152", "M204 152L240 90L276 152",
+    "M128 114H226", "M160 64V114", "M192 64V114", "M156 64H196", "M160 64L176 22L192 64", "M176 22V64", "M150 152L176 124L202 152",
+    "M166 216V184H186V216", "M292 216V198H308V216", "M300 198V176", "M294 182H306", "M336 216V198H352V216", "M344 198V176", "M338 182H350", "M320 216V158", "M314 166H326"],
+  fin: ["M110 90L114 82L118 90Z", "M172 22L176 14L180 22Z"],
+  wins: [[96, 162, 8, 8], [124, 162, 8, 8], [96, 190, 8, 8], [124, 190, 8, 8], [150, 162, 8, 8], [194, 162, 8, 8], [220, 162, 8, 8], [248, 162, 8, 8], [220, 190, 8, 8], [248, 190, 8, 8], [114, 128, 5], [240, 128, 5], [170, 74, 12, 16]],
+  moon: ["  ▄▄▄▄", " ██▀", "██", "██", " ██▄", "  ▀▀▀▀"],
+  gb: ["......XXXX......", "....XXXXXXXX....", "...XXXXXXXXXX...", "..XXXXXXXXXXXX..", "..XXX..XX..XXX..", "..XXX..XX..XXX..", ".XXXXXXXXXXXXXX.", "XXXXXXXXXXXXXXXX", "XX.XXXXXXXXXX.XX", "...XXXXXXXXXX...", "..XXXXXXXXXXXX..", ".XX.XXXX.XXX.XX.", ".X...XX...X...X."],
+};
+const houseSVG = (k, ox, oy, C, paper, live) => {
+  const H = HOUSE, so = paper ? 0.6 : 0.55, hit = live ? ' style="pointer-events:all"' : "";
+  const lines = `<g fill="none" stroke="#${C.dim}" stroke-opacity="${so}" stroke-width="1" stroke-linecap="square">${H.lines.map((d, i) => `<path d="${d}"${i === 1 ? ' stroke-opacity="' + so * 0.4 + '"' : ""}/>`).join("")}</g><g fill="#${C.dim}" fill-opacity="${so}">${H.fin.map((d) => `<path d="${d}"/>`).join("")}</g>`;
+  const wins = H.wins.map((w, i) => {
+    const tower = i === H.wins.length - 1, a = live ? ` class="gh-w" data-i="${i}" onclick="ghostHouse.win(this)"${hit}` : "";
+    const f = tower ? `fill="#${C.acc}" fill-opacity=".85"` : 'fill="transparent"';
+    const flick = tower ? `<animate attributeName="fill-opacity" values="0.85;0.85;0.3;0.8;0.15;0.85;0.85" keyTimes="0;0.6;0.63;0.66;0.7;0.74;1" dur="9s" repeatCount="indefinite"/>` : "";
+    return w.length === 3
+      ? `<circle cx="${w[0]}" cy="${w[1]}" r="${w[2]}" ${f} stroke="#${C.dim}" stroke-opacity="${so}"${a}/>`
+      : `<rect x="${w[0]}" y="${w[1]}" width="${w[2]}" height="${w[3]}" ${f} stroke="#${C.dim}" stroke-opacity="${so}"${a}>${flick}</rect>`;
+  }).join("");
+  const door = `<g class="gh-shut"><rect x="172" y="192" width="8" height="20" fill="#${C.acc}" fill-opacity=".85"/></g><g class="gh-open" style="display:none"><rect x="166" y="184" width="20" height="32" fill="#${C.acc}" fill-opacity=".18"/><path d="M166 184L157 189V213L166 216Z" fill="#${C.bg}" stroke="#${C.dim}" stroke-opacity="${so}"/></g>${live ? `<rect x="164" y="182" width="24" height="34" fill="transparent" onclick="ghostHouse.door(this)"${hit}/>` : ""}`;
+  const px = { "█": [0, 16], "▄": [8, 8], "▀": [0, 8] };
+  const moon = `<g class="gh-moon" fill="#${C.ink}" fill-opacity="${paper ? 0.4 : 0.55}">${H.moon.map((l, r) => [...l].map((ch, c) => px[ch] ? `<rect x="${268 + c * 8}" y="${-12 + r * 16 + px[ch][0]}" width="8" height="${px[ch][1]}"/>` : "").join("")).join("")}</g>`;
+  const bot = `<g class="gh-bot"${live ? ` onclick="ghostHouse.bot(this)"` + hit : ""}><rect x="362" y="180" width="32" height="38" fill="transparent"/><g fill="none" stroke="#${C.dim}" stroke-opacity="${so}"><path d="M378 184V190"/><rect x="370" y="190" width="16" height="10"/><path d="M378 200V202"/><rect x="368" y="202" width="20" height="9"/><path d="M373 211V216M383 211V216M370 216H375M381 216H386"/><path class="gh-arm" d="M368 204L363 209"/><path class="gh-armr" d="M388 204L393 209"/><path d="M372 206H377M380 206H384" stroke-opacity="${so * 0.6}"/></g><rect x="377" y="181" width="2" height="2" fill="#${C.acc}"><animate attributeName="fill-opacity" values="1;1;0.15;1" keyTimes="0;0.8;0.9;1" dur="2.4s" repeatCount="indefinite"/></rect><g class="gh-eyes" fill="#${C.acc}" fill-opacity=".9"><rect x="373" y="194" width="3" height="2"/><rect x="380" y="194" width="3" height="2"/></g></g>`;
+  const label = `<text class="gh-label" x="${H.w / 2}" y="236" text-anchor="middle" fill="#${C.dim}" fill-opacity="${paper ? 0.55 : 0.6}" letter-spacing="2" font-family="Unifont, monospace" font-size="16">ghost os</text>`;
+  const say = live ? `<text class="gh-say" x="176" y="-26" text-anchor="middle" fill="#${C.ink}" fill-opacity=".9" stroke="#${C.bg}" stroke-width="5" paint-order="stroke" stroke-linejoin="round" opacity="0" font-family="Unifont, monospace" font-size="14" style="transition:opacity .4s" xml:space="preserve"></text>` : "";
+  return `<g class="gh-house" data-acc="${C.acc}" data-ink="${C.ink}" data-bg="${C.bg}" transform="translate(${ox} ${oy}) scale(${k})" shape-rendering="crispEdges">${moon}${lines}${wins}${door}${bot}${label}${say}</g>`;
+};
+const houseFX = () => {
+  if (window.ghostHouse && window.ghostHouse.v === 2) return;
+  const NS = "http://www.w3.org/2000/svg";
+  const JOKES = ["boo. — boo who? — don't cry, it's only a desktop.", "nobody home. that's the point.", "the rent is very reasonable. i'm dead.", "come back at midnight. better lamps.", "shh. the house is tending itself.", "i was told there'd be mezcal.", "wrong house. try kmsgarden.com.", "we're closed. forever. it's nice."];
+  const G = {
+    v: 2,
+    st: (g) => g.__gh || (g.__gh = { lit: new Set(), knock: 0, busy: false, party: false }),
+    root: (el) => el.closest(".gh-house"),
+    say(g, t, ms, at) { const s = g.querySelector(".gh-say"); if (!s) return; s.setAttribute("x", at ? at[0] : 176); s.setAttribute("y", at ? at[1] : -26); s.setAttribute("text-anchor", at ? "end" : "middle"); s.textContent = t; s.setAttribute("opacity", "1"); clearTimeout(g.__say); g.__say = setTimeout(() => s.setAttribute("opacity", "0"), ms || 2200); },
+    paint(el, col, o) { el.setAttribute("fill", col ? "#" + col : "transparent"); if (o != null) el.setAttribute("fill-opacity", o); },
+    win(el) {
+      const g = G.root(el), S = G.st(g), i = el.dataset.i, tower = !el.nextElementSibling || !el.nextElementSibling.classList.contains("gh-w");
+      if (S.party) return;
+      const on = !S.lit.has(i);
+      on ? S.lit.add(i) : S.lit.delete(i);
+      if (tower) { const an = el.querySelector("animate"); if (an) on ? an.remove() : 0; G.paint(el, on ? g.dataset.ink : g.dataset.acc, ".85"); }
+      else G.paint(el, on ? g.dataset.acc : null, ".85");
+      if (on && !tower && Math.random() < 0.3) G.peek(g, el);
+      if (S.lit.size === g.querySelectorAll(".gh-w").length) G.fiesta(g);
+    },
+    peek(g, el) {
+      const b = el.getBBox(), e = document.createElementNS(NS, "g");
+      e.innerHTML = `<rect x="${b.x + b.width / 2 - 3}" y="${b.y + b.height / 2 - 1}" width="2" height="2" fill="#${g.dataset.bg}"/><rect x="${b.x + b.width / 2 + 1}" y="${b.y + b.height / 2 - 1}" width="2" height="2" fill="#${g.dataset.bg}"/>`;
+      e.style.pointerEvents = "none"; g.appendChild(e);
+      setTimeout(() => e.setAttribute("opacity", "0"), 700); setTimeout(() => e.setAttribute("opacity", "1"), 820); setTimeout(() => e.remove(), 1500);
+    },
+    door(el) {
+      const g = G.root(el), S = G.st(g);
+      if (S.busy) return;
+      S.knock++; clearTimeout(S.kt); S.kt = setTimeout(() => (S.knock = 0), 2500);
+      if (S.knock < 3) return G.say(g, S.knock === 1 ? "knock." : "knock knock.", 1200);
+      S.knock = 0; S.busy = true;
+      const shut = g.querySelector(".gh-shut"), open = g.querySelector(".gh-open");
+      shut.style.display = "none"; open.style.display = "";
+      const gh = document.createElementNS(NS, "g");
+      gh.innerHTML = HOUSE.gb.map((r, y) => [...r].map((c, x) => c === "X" ? `<rect x="${x}" y="${y}" width="1" height="1" fill="#${g.dataset.ink}"/>` : "").join("")).join("") + [5, 9].map((x) => `<rect x="${x}" y="4" width="2" height="2" fill="#${g.dataset.bg}"/>`).join("");
+      gh.style.pointerEvents = "none";
+      const wrap = document.createElementNS(NS, "g"); wrap.setAttribute("transform", "translate(168 196) scale(1)"); wrap.appendChild(gh); g.appendChild(wrap);
+      gh.animate([{ transform: "translate(0px,0px) scale(.4)", opacity: 0 }, { transform: "translate(-2px,-26px) scale(1)", opacity: 1, offset: 0.35 }, { transform: "translate(4px,-44px) scale(1.15)", opacity: 1, offset: 0.8 }, { transform: "translate(10px,-70px) scale(1.2)", opacity: 0 }], { duration: 4200, easing: "ease-out", fill: "forwards" });
+      setTimeout(() => G.say(g, "…who's there?", 1100), 150);
+      setTimeout(() => { G.say(g, JOKES[Math.floor(Math.random() * JOKES.length)], 3200); }, 1300);
+      setTimeout(() => { wrap.remove(); open.style.display = "none"; shut.style.display = ""; S.busy = false; }, 4600);
+    },
+    bot(el) {
+      const g = G.root(el), S = G.st(g), arm = el.querySelector(".gh-armr"), eyes = el.querySelector(".gh-eyes");
+      if (S.party || S.beep) return;
+      S.beep = true; S.bi = (S.bi || 0) + 1;
+      const BOT = ["beep. is there a ghost in this shell?", "> ghost found in shell. keeping it.", "i only haunt localhost.", "01100010 01101111 01101111", "my ghost is a .md file.", "the net is vast. the plot is small.", "beep boop. tend, don't optimize."];
+      arm.setAttribute("d", "M388 204L394 198");
+      arm.style.transformOrigin = "388px 204px"; arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-22deg)" }, { transform: "rotate(0deg)" }], { duration: 400, iterations: 4 });
+      eyes.animate([{ opacity: 1 }, { opacity: 0.1 }, { opacity: 1 }], { duration: 300, iterations: 2 });
+      G.say(g, BOT[S.bi % BOT.length], 2600, [400, 176]);
+      setTimeout(() => { arm.setAttribute("d", "M388 204L393 209"); S.beep = false; }, 1700);
+    },
+    fiesta(g) {
+      const S = G.st(g), ws = [...g.querySelectorAll(".gh-w")], moon = g.querySelector(".gh-moon"), lab = g.querySelector(".gh-label");
+      const cols = [g.dataset.acc, g.dataset.ink, g.dataset.acc, null], mo = moon.getAttribute("fill-opacity");
+      S.party = true; lab.textContent = "ghost os · ¡fiesta!"; G.say(g, "¡que viva la cumbia fantasma!", 3000);
+      let n = 0;
+      const t = setInterval(() => {
+        n++;
+        ws.forEach((w, i) => { const c = cols[(i + n + (n % 4 === 2 ? 1 : 0)) % cols.length]; G.paint(w, c, c ? (n % 2 ? ".95" : ".6") : null); });
+        moon.setAttribute("fill-opacity", n % 8 < 6 ? mo : "0.12"); const bt = g.querySelector(".gh-bot"); if (bt) bt.setAttribute("transform", n >= 26 ? "" : `translate(${n % 4 === 1 ? -1 : n % 4 === 3 ? 1 : 0} ${n % 2 ? -3 : 0})`);
+        if (n >= 26) {
+          clearInterval(t);
+          ws.forEach((w, i) => setTimeout(() => { const tw = i === ws.length - 1; G.paint(w, tw ? g.dataset.acc : null, ".85"); }, i * 110));
+          setTimeout(() => { moon.setAttribute("fill-opacity", mo); lab.textContent = "ghost os"; S.lit.clear(); S.party = false; }, ws.length * 110 + 200);
+        }
+      }, 316);
+    },
+  };
+  window.ghostHouse = G;
+};
+
+
+const GG={el:null,b:null,taps:[],x:0,y:0,busy:false};
+const GGSAY=["tend, don't optimize.","boring is the goal.","one thing at a time.","the plot does not scale.","maintenance is care.","what is enough?","rest is also work.","i haunt the dotfiles.","close a tab. any tab.","write it down before it floats off.","save early, haunt often.","ghost found in shell. keeping it.","the net is vast. the plot is small.","boo. (softly)"];
+function ggSay(t,ms){const b=GG.b;if(!b)return;b.textContent=t;const r=GG.el.getBoundingClientRect(),w=Math.min(innerWidth*0.64,b.offsetWidth||200);
+  let x=r.left+r.width/2-w/2;x=Math.max(10,Math.min(innerWidth-w-10,x));b.style.left=x+'px';b.style.top=Math.max(10,r.top-b.offsetHeight-12)+'px';b.classList.add('on');clearTimeout(GG.st);GG.st=setTimeout(()=>b.classList.remove('on'),ms||2600)}
+function ggPlace(x,y,save){GG.x=Math.max(4,Math.min(innerWidth-52,x));GG.y=Math.max(30,Math.min(innerHeight-60,y));GG.el.style.transform=`translate(${GG.x}px,${GG.y}px)`;if(save)store.set('ggPos',{x:GG.x,y:GG.y})}
+function ggEyes(kind){const e=GG.el&&GG.el.querySelector('.eyesg');if(!e)return;e.innerHTML=kind==='mad'?'<rect x="5" y="5" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="5" y="4" width="2" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="9" y="4" width="2" height="1"/>':kind==='happy'?'<rect x="5" y="5" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/><rect x="6" y="8" width="4" height="1"/>':'<rect class="ey" x="5" y="4" width="2" height="2"/><rect class="ey" x="9" y="4" width="2" height="2"/>'}
+function ggLine(){const n=new Date().getHours(),now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length,r=Math.random();
+  if(now&&r<0.2)return'now › '+now;if(td&&r<0.35)return td+(td===1?' thing':' things')+' left today. one at a time.';
+  if(r<0.5)return n<6?"it's late. the house creaks.":n<11?'morning. coffee first.':n<18?'midday haunt in progress.':'the lamps are on.';
+  let t;do t=GGSAY[Math.floor(Math.random()*GGSAY.length)];while(t===GG.last&&GGSAY.length>1);return GG.last=t}
+function ggTantrum(){GG.busy=true;ggEyes('happy');ggSay('hehe… hehehe… hee',1300);nat.buzz();
+  setTimeout(()=>{ggEyes('mad');ggSay('>:( hey. that tickles. stop.',1500);nat.buzz()},1400);
+  setTimeout(()=>{GG.b.classList.remove('on');GG.el.classList.add('drag');const pts=[];for(let i=0;i<6;i++)pts.push({transform:`translate(${(Math.random()*(innerWidth-52)).toFixed(0)}px,${(60+Math.random()*(innerHeight-160)).toFixed(0)}px) rotate(${(Math.random()*40-20).toFixed(0)}deg)`});
+    const a=GG.el.animate([{transform:`translate(${GG.x}px,${GG.y}px)`},...pts,{transform:`translate(${GG.x}px,${GG.y}px)`}],{duration:1900,easing:'ease-in-out'});
+    a.onfinish=()=>{GG.el.classList.remove('drag');ggEyes();ggSay('…ok. i’m fine.',1800);GG.busy=false}},3000)}
+function ggMenu(){openMenu('ghost',[['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
+function ggMount(){
+  if(GG.el){GG.el.remove();GG.b.remove();GG.el=null;GG.b=null;clearInterval(GG.drift)}
+  if(!fx.ghost)return;
+  const el=h('div');el.id='gg';el.setAttribute('role','button');el.setAttribute('aria-label','ghost · tap to talk, hold for menu');
+  el.innerHTML=`<div class="bob"><svg width="48" height="39" viewBox="0 0 16 13" shape-rendering="crispEdges"><g fill="var(--acc)">${HOUSE.gb.map((r,y)=>[...r].map((c,x)=>c==='X'?`<rect x="${x}" y="${y}" width="1" height="1"/>`:'').join('')).join('')}</g><g class="eyesg" fill="var(--bg)"></g></svg></div>`;
+  const b=h('div');b.id='ggb';document.body.append(el,b);GG.el=el;GG.b=b;ggEyes();
+  const p=store.get('ggPos',{x:innerWidth-74,y:innerHeight-230});ggPlace(p.x,p.y);
+  let sx=0,sy=0,ox=0,oy=0,moved=false,down=false,lt=0,longed=false;
+  el.addEventListener('pointerdown',e=>{down=true;moved=false;longed=false;sx=e.clientX;sy=e.clientY;ox=GG.x;oy=GG.y;el.setPointerCapture(e.pointerId);el.classList.add('drag');clearTimeout(lt);lt=setTimeout(()=>{if(!moved&&!GG.busy){longed=true;nat.buzz();ggMenu()}},550)});
+  el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)>8){moved=true;clearTimeout(lt)}if(moved)ggPlace(ox+dx,oy+dy)});
+  const up=()=>{if(!down)return;down=false;clearTimeout(lt);el.classList.remove('drag');if(moved){ggPlace(GG.x,GG.y,true);return}if(longed||GG.busy)return;
+    const t=Date.now();GG.taps=GG.taps.filter(x=>t-x<1600);GG.taps.push(t);if(GG.taps.length>=5){GG.taps=[];return ggTantrum()}ggSay(ggLine())};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{down=false;clearTimeout(lt);el.classList.remove('drag')});
+  el.addEventListener('contextmenu',e=>e.preventDefault());
+  GG.drift=setInterval(()=>{if(down||GG.busy||document.hidden)return;const p=store.get('ggPos',{x:GG.x,y:GG.y});ggPlace(p.x+(Math.random()*36-18),p.y+(Math.random()*28-14))},6000);
+}
+function shellTick(){clearTimeout(GG.sh);if(!fx.shell)return;GG.sh=setTimeout(()=>{if(!document.hidden){const ms=[...document.querySelectorAll('#rack .mod')];if(ms.length)glitch(ms[Math.floor(Math.random()*ms.length)])}shellTick()},35000+Math.random()*50000)}
+on('fx',()=>{if(!!GG.el!==!!fx.ghost)ggMount();shellTick()});
+setTimeout(()=>{ggMount();shellTick()},1200);addEventListener('resize',()=>{if(GG.el)ggPlace(GG.x,GG.y)});
 on('resume',()=>{syncPull();syncPush()});setInterval(()=>syncPull(),20000);setTimeout(()=>{syncPull(true);syncPush()},1500);
 $('#restore').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();
   rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(x){toast('restore: not a rack backup');return}
@@ -1597,7 +1762,7 @@ $('#restore').addEventListener('change',e=>{const f=e.target.files[0];e.target.v
 function boot(){
   const el=$('#boot');if(reduced||store.get('quietBoot',false)){el.remove();return}
   const gc=ghostCanvas(5);gc.style.display='block';gc.style.marginBottom='14px';el.append(gc);
-  const lines=[['ghost rack v0.3 · cold boot',''],['bus: '+apps.length+' apps enumerated','ok'],...fullLayout().filter(x=>!x.off).map(x=>['mount '+MODS[x.id].name.padEnd(12,'.')+' ok','ok']),['signals: '+(nat.notifs().granted?'carrier':'no carrier'),'d'],['matrix: '+(fx.rain?'raining':'dry'),'d'],[CONFIG.mantras[Math.random()*CONFIG.mantras.length|0],'ok']];
+  const lines=[['ghost rack v0.3 · cold boot',''],['bus: '+apps.length+' apps enumerated','ok'],...fullLayout().filter(x=>!x.off).map(x=>['mount '+MODS[x.id].name.padEnd(12,'.')+' ok','ok']),['signals: '+(nat.notifs().granted?'carrier':'no carrier'),'d'],['matrix: '+(fx.rain?'raining':'dry'),'d'],...(fx.shell?[['shell: ghost found. keeping it.','ok']]:[]),[CONFIG.mantras[Math.random()*CONFIG.mantras.length|0],'ok']];
   let i=0;const done=()=>{clearInterval(t);el.classList.add('off');setTimeout(()=>el.remove(),420)};
   const t=setInterval(()=>{if(i>=lines.length){clearInterval(t);setTimeout(done,260);return}const[s,c]=lines[i++];el.append(h('div',c,'> '+s))},55);
   el.addEventListener('pointerdown',done,{once:true});
