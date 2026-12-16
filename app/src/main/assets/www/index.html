@@ -1055,7 +1055,7 @@ const MODS={
       l.replaceChildren(...(j.length?j.map(x=>{const d=new Date(x.ts),r=h('button','jr');r.type='button';r.append(h('time','',pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds())),h('span','',(x.mac?'▓ ':'')+x.t));press(r,()=>jotEd.open(ymd(d)));return r}):[h('span','dim','lines land in documents/ghost/jots')]))};
     paint();on('jot',paint);on('jotFocus',()=>{rack.scrollTo({top:b.parentNode.offsetTop-10,behavior:'smooth'});i.focus()});
   }},
-  focus:{name:'focus',sizes:[1,2],mount(b,m){
+  focus:{name:'today',sizes:[1,2],mount(b,m){
     b.innerHTML='<div class="screen"><div id="fN"></div><div class="rb" id="fR"></div></div>';
     const nw=$('#fN',b),rb=$('#fR',b);
     const show=()=>{const t=store.get('now','');const bt=h('button','nowl'+(t?'':' empty'),t||'// now: tap to set');bt.type='button';press(bt,edit);nw.replaceChildren(bt)};
@@ -1538,7 +1538,7 @@ function syncWall(){try{const rd=new Set(store.get('feedRead',[]));nat.setWall(J
   todo:store.get('todo',[]).filter(x=>!x.d).slice(0,3).map(x=>x.t),feeds:store.get('feedItems',[]).filter(i=>!rd.has(i.l)).slice(0,3).map(i=>i.t),jot:(store.get('jots',[]).slice(-1)[0]||{}).t||''}))}catch(e){}}
 for(const ev of['theme','now','todo','jot','resume'])on(ev,syncWall);
 on('resume',()=>{if(store.get('lastBackup','')!==ymd())backup(true)});
-const SYNCK=['now','todo','focusEnd','theme','mode'];
+const SYNCK=['focusEnd','theme','mode'];
 let syncing=false;
 const sstamp=store.get('syncTs',{});
 const rawSet=store.set;
@@ -1548,7 +1548,7 @@ const phoneTheme=t=>t==='olive'?'wada310':t;
 let pushT=0;
 function syncPush(){clearTimeout(pushT);pushT=setTimeout(()=>{if(!G||!G.writeDoc)return;
   const st=(k,v)=>({v,ts:sstamp[k]||0});
-  const o={from:'phone',now:st('now',store.get('now','')),todo:st('todo',store.get('todo',[])),focus:st('focusEnd',focusEnd||0),
+  const o={from:'phone',focus:st('focusEnd',focusEnd||0),
     theme:st('theme',canonTheme(theme)),mode:st('mode',mode==='paper'?'paper':'text'),feedRead:{v:store.get('feedRead',[]).slice(-800)}};
   try{G.writeDoc('state/phone.json',JSON.stringify(o),false)}catch(e){}},800)}
 function macJots(){if(!G||!G.readDoc)return[];let t=null;try{t=G.readDoc('jots/'+ymd()+'.mac.md')}catch(e){}if(!t)return[];
@@ -1559,13 +1559,35 @@ function syncPull(force){if(!store.get('followMac',true)||!G||!G.readDoc)return;
   if(!r)return;syncing=true;
   try{
     const newer=(f,k)=>r[f]&&(r[f].ts||0)>(sstamp[k]||0)&&(sstamp[k]=r[f].ts,true);
-    if(newer('now','now')){store.set('now',r.now.v||'');emit('now')}
-    if(newer('todo','todo')){store.set('todo',Array.isArray(r.todo.v)?r.todo.v:[]);emit('todo')}
     if(newer('focus','focusEnd')){focusEnd=+r.focus.v||0;store.set('focusEnd',focusEnd);emit('tick')}
     if(newer('theme','theme')){const t=phoneTheme(r.theme.v);if(THEMES.includes(t)&&t!==theme)setTheme(t,true)}
     if(newer('mode','mode')){if(r.mode.v==='paper'&&mode!=='paper')applyMode('paper');else if(r.mode.v==='text'&&mode==='paper')applyMode('plain')}
     if(r.feedRead&&Array.isArray(r.feedRead.v)){const cur=store.get('feedRead',[]),set=new Set(cur);let add=0;for(const l of r.feedRead.v)if(!set.has(l)){cur.push(l);set.add(l);add++}if(add){store.set('feedRead',cur.slice(-800));emit('feedRead')}}
   }finally{syncing=false;rawSet('syncTs',sstamp)}}
+const TODAY={last:null,wT:0};
+const tdRel=d=>'todos/'+d+'.md';
+const tdFiles=()=>!!(G&&G.readDoc&&G.writeDoc&&(!G.allFiles||G.allFiles()));
+const tdRead=d=>{try{return G.readDoc(tdRel(d))}catch(e){return null}};
+const tdParse=t=>{let now='',fm=0;const todo=[];for(const l of (t||'').split('\n')){if(l==='---'&&fm<2){fm++;continue}if(fm===1&&/^now:/.test(l)){now=l.replace(/^now:\s?/,'');continue}const m=l.match(/^- \[([ xX])\] (.*)$/);if(m)todo.push({t:m[2],d:m[1]!==' '})}return{now,todo}};
+const tdPrev=()=>{let ns=[];try{ns=JSON.parse(G.listDocs('todos')||'[]')}catch(e){}const p=ns.filter(n=>/^\d{4}-\d\d-\d\d\.md$/.test(n)&&n<ymd()+'.md').sort().pop();return p?tdRead(p.slice(0,-3)):null};
+const tdNew=()=>{const pv=tdParse(tdPrev()),d=ymd();return['---','type: todo','date: '+d,'now: '+pv.now,'---','','# Todo for '+d,'','## Tasks','',...pv.todo.filter(x=>!x.d).map(x=>'- [ ] '+x.t.replace(/( ↻)?$/,' ↻')),''].join('\n')};
+function todayPull(){if(!tdFiles())return;let t=tdRead(ymd());if(t==null)t=tdNew();if(t===TODAY.last)return;TODAY.last=t;
+  const p=tdParse(t);syncing=true;
+  try{if(p.now!==store.get('now','')){store.set('now',p.now);emit('now')}
+    if(JSON.stringify(p.todo)!==JSON.stringify(store.get('todo',[]))){store.set('todo',p.todo);emit('todo')}}finally{syncing=false}}
+function todayWrite(){if(!tdFiles())return;let t=tdRead(ymd());if(t==null)t=tdNew();
+  const now=store.get('now',''),todo=store.get('todo',[]),box=x=>'- ['+(x.d?'x':' ')+'] '+String(x.t).replace(/\n/g,' ');
+  const out=[];let fm=0,seen=false,placed=false,ti=-1;
+  for(const l of t.split('\n')){
+    if(l==='---'&&fm<2){fm++;if(fm===2&&!seen){out.push('now: '+now);seen=true}out.push(l);continue}
+    if(fm===1&&/^now:/.test(l)){out.push('now: '+now);seen=true;continue}
+    if(/^- \[[ xX]\] /.test(l)){if(!placed){todo.forEach(x=>out.push(box(x)));placed=true}continue}
+    out.push(l);if(/^## Tasks/.test(l))ti=out.length}
+  if(fm===0)out.unshift('---','now: '+now,'---','');
+  if(!placed&&todo.length){let at=ti<0?out.length:ti;if(out[at]==='')at++;out.splice(at,0,...todo.map(box))}
+  const txt=out.join('\n');try{G.writeDoc(tdRel(ymd()),txt,false);TODAY.last=txt}catch(e){}}
+{const before=store.set;store.set=(k,v)=>{before(k,v);if(!syncing&&(k==='now'||k==='todo')){clearTimeout(TODAY.wT);TODAY.wT=setTimeout(todayWrite,500)}}}
+on('resume',()=>setTimeout(todayPull,300));setInterval(()=>{if(document.visibilityState!=='hidden')todayPull()},5000);setTimeout(todayPull,1600);
 on('resume',()=>{syncPull();syncPush()});setInterval(()=>syncPull(),20000);setTimeout(()=>{syncPull(true);syncPush()},1500);
 $('#restore').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();
   rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(x){toast('restore: not a rack backup');return}
