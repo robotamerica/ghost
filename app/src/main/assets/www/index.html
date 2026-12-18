@@ -648,7 +648,8 @@ const sunPeriod=()=>{try{const{lat,lon}=store.get('loc',{lat:CONFIG.lat,lon:CONF
 const setTheme=(t,auto)=>{theme=t;document.documentElement.dataset.theme=t;if(auto)localStorage.setItem('ghost:theme',JSON.stringify(t));else store.set('theme',t);if(!auto&&fx.auto)store.set(sunPeriod()==='day'?'themeDay':'themeNight',t);emit('theme')};
 function checkAuto(){if(!fx.auto)return;const want=sunPeriod()==='day'?store.get('themeDay','wada310'):store.get('themeNight','phosphor');if(want!==theme)setTheme(want,true)}
 document.documentElement.dataset.theme=theme;
-const fx=store.get('fx',{rain:true,scan:true});
+const TAB=Math.min(screen.width,screen.height)>=560;
+const fx=store.get('fx',{rain:!TAB,scan:!TAB});
 const applyFx=()=>{nat.immersive(fx.bars);checkAuto();document.body.classList.toggle('norain',!fx.rain);document.body.classList.toggle('scan',!!fx.scan);store.set('fx',fx);emit('fx')};
 
 const REPO='robotamerica/ghost';
@@ -1130,7 +1131,7 @@ const MODS={
     paint();on('log',paint);
   }}
 };
-const DEFAULT_LAYOUT=[{id:'clock',w:2},{id:'sys',w:1},{id:'quick',w:1},{id:'light',w:2},{id:'signals',w:2},{id:'feeds',w:2},{id:'vision',w:2},{id:'focus',w:1},{id:'jot',w:1},{id:'boom',w:2},{id:'often',w:1},{id:'patch',w:2},{id:'log',w:1,off:true},{id:'media',w:2,off:true},{id:'haunt',w:2,off:true}];
+const DEFAULT_LAYOUT=TAB?[{id:'clock',w:2},{id:'jot',w:2},{id:'focus',w:2},{id:'often',w:1},{id:'sys',w:1},{id:'patch',w:2},{id:'quick',w:1,off:true},{id:'light',w:2,off:true},{id:'signals',w:2,off:true},{id:'feeds',w:2,off:true},{id:'vision',w:2,off:true},{id:'boom',w:2,off:true},{id:'log',w:1,off:true},{id:'media',w:2,off:true},{id:'haunt',w:2,off:true}]:[{id:'clock',w:2},{id:'sys',w:1},{id:'quick',w:1},{id:'light',w:2},{id:'signals',w:2},{id:'feeds',w:2},{id:'vision',w:2},{id:'focus',w:1},{id:'jot',w:1},{id:'boom',w:2},{id:'often',w:1},{id:'patch',w:2},{id:'log',w:1,off:true},{id:'media',w:2,off:true},{id:'haunt',w:2,off:true}];
 
 function grantBox(msg){const d=h('div','nosig');const bt=h('button','','patch access');bt.type='button';press(bt,()=>nat.settings(S.notif));d.append(h('span','',msg),bt);return d}
 
@@ -1251,7 +1252,7 @@ function openSheet(t,fill){$('#shT').textContent=t;shB.replaceChildren();fill(sh
 const closeSheet=()=>{sheet.classList.remove('on');document.activeElement&&document.activeElement.blur()};
 $('#shX').addEventListener('click',closeSheet);
 
-let mode=store.get('mode','hw');
+let mode=store.get('mode',TAB?'plain':'hw');
 const applyMode=m=>{mode=m;store.set('mode',m);const r=document.documentElement.classList;r.toggle('plain',m!=='hw');r.toggle('paper',m==='paper');emit('theme');rainLoop()};
 function scramble(root,ms){const nodes=[],w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.nodeValue.trim()&&!n.parentNode.closest('script,style,input,textarea')?1:2});
   while(w.nextNode())nodes.push({n:w.currentNode,o:w.currentNode.nodeValue,last:null});
