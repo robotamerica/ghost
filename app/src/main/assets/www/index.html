@@ -1279,6 +1279,15 @@ function switchMode(m){if(m===mode){toast('already in '+(m==='hw'?'hardware':m==
     setTimeout(()=>{scramble(rack,650);scramble($('.top'),400);scramble($('.dock'),400);ov.classList.add('gone');ov.style.pointerEvents='none'},300);
     setTimeout(()=>ov.remove(),900);toast(m==='hw'?'hardware mode':m==='paper'?'plain paper · drag ⠿ to rearrange':'plain text · drag ⠿ to rearrange')};
 }
+function lockArt(){const D=devicePixelRatio||1,W=Math.round(Math.min(screen.width,screen.height)*D),H=Math.round(Math.max(screen.width,screen.height)*D),c=document.createElement('canvas');c.width=W;c.height=H;
+  const x=c.getContext('2d'),bg=cssv('--bg'),ink=cssv('--sink'),dim=cssv('--sdim'),acc=cssv('--acc'),p=Math.max(4,Math.round(W/80)),gx=Math.round(W/2-8*p),gy=Math.round(H*.6),f=Math.round(W/400)*16;
+  x.fillStyle=bg;x.fillRect(0,0,W,H);drawGhost(x,gx,gy,p,0,acc,bg,false);
+  x.fillStyle=acc;for(const e of[5,9])x.fillRect(gx+e*p,gy+4*p,2*p,2*p);x.fillStyle=bg;for(const e of[5,9])x.fillRect(gx+e*p,gy+5*p,2*p,p);
+  x.font=f+'px "ghost unifont",monospace';x.textAlign='center';x.textBaseline='top';const m=CONFIG.mantras[new Date().getDate()%CONFIG.mantras.length];
+  x.fillStyle=dim;x.fillText('z  z',W/2,gy-f*1.5);x.fillStyle=ink;x.fillText('the ghost is resting',W/2,gy+18*p);x.fillStyle=dim;x.fillText(m,W/2,gy+18*p+f*1.5);
+  for(let i=Math.round(W*.08);i<W*.92;i+=12)x.fillRect(i,gy+18*p+f*4,5,2);return c}
+async function setLock(){if(!G||!G.setLock){toast('the lock screen is set on the device');return false}toast('drawing the lock screen');
+  try{await document.fonts.load('32px "ghost unifont"')}catch(e){}const r=G.setLock(lockArt().toDataURL('image/png').split(',')[1]);toast(r==='ok'?'the ghost is on your lock screen':'lock screen failed: '+r);return r==='ok'}
 function rackSheet(){
   openSheet('rack · ghost v0.3',b=>{
     const tgl=(t,on,f)=>{const bt=h('button','tg',t);bt.type='button';bt.setAttribute('aria-pressed',!!on);bt.addEventListener('click',()=>f(bt));return bt};
@@ -1290,6 +1299,7 @@ function rackSheet(){
     mc.append(tgl('sync with mac',store.get('followMac',true),bt=>{const v=!store.get('followMac',true);store.set('followMac',v);bt.setAttribute('aria-pressed',v);if(v)syncPull(true);toast(v?'now, todo, focus, theme, mode and feeds sync with the mac':'mac sync off')}));
     if(G&&G.allFiles&&!G.allFiles())mc.append(tgl('allow file access',false,()=>{G.askAllFiles();toast('turn on all files access for ghost')}));
     b.append(mc);
+    b.append(h('div','sec','// lock screen'));const lk=h('div','row');lk.append(tgl('draw the ghost',false,()=>setLock()),tgl('set a pin',false,()=>nat.settings('android.app.action.SET_NEW_PASSWORD')));b.append(lk);
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
@@ -1463,6 +1473,7 @@ const tty=(()=>{
     torch:['flashlight',()=>{const s=torchToggle();print('torch '+(s?'on':'off'),'c')}],
     vol:['vol up|down',a=>{const v=nat.volume(a==='down'?-1:1);print('vol '+v.cur+'/'+v.max,'c')}],
     notif:['notification shade',()=>{close();nat.shade()}],
+    lock:['draw the ghost on the lock screen',()=>{setLock()}],
     neofetch:['system card',()=>{const st=nat.stats(),ai=appInfo(),n=new Date(),rd=new Set(store.get('feedRead',[])),fi=store.get('feedItems',[]);
       const grid=h('div','nf'),gc=ghostCanvas(4),info=h('div','nfi');let taps=0,tt=0;
       gc.addEventListener('click',()=>{gc._boo=performance.now()+600;nat.buzz();taps++;clearTimeout(tt);tt=setTimeout(()=>taps=0,900);if(taps>=3){taps=0;game.start()}});

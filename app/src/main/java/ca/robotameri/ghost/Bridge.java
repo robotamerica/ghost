@@ -185,6 +185,17 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public String setLock(String png) {
+        try {
+            byte[] b = android.util.Base64.decode(png, android.util.Base64.DEFAULT);
+            WallpaperManager.getInstance(act).setStream(new java.io.ByteArrayInputStream(b), null, true, WallpaperManager.FLAG_LOCK);
+            return "ok";
+        } catch (Exception e) {
+            return String.valueOf(e.getMessage());
+        }
+    }
+
+    @JavascriptInterface
     public boolean allFiles() {
         if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
         return true;
