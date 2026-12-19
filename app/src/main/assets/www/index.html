@@ -662,7 +662,8 @@ const keysState=()=>{try{return JSON.parse(G&&G.keysState?G.keysState():'{"mic":
 function tx(cmd,bg,quiet){if(!cmd){toast('tx: what should termux run?');return false}const r=nat.termux(cmd,bg);
   if(r==='ok'){if(!quiet)toast((bg?'txb ':'tx ')+cmd);return true}
   toast(r==='noperm'?'allow ghost to run termux commands, then try again':r==='notermux'?'termux is not installed':'termux refused · set allow-external-apps=true');return false}
-function jot(t){const d=new Date(),js=store.get('jots',[]),first=!js.some(x=>ymd(new Date(x.ts))===ymd(d));js.push({t,ts:+d});store.set('jots',js.slice(-300));
+const SND={};function snd(n,v){if(!(fx.snd===undefined?TAB:fx.snd))return;try{const a=SND[n]||(SND[n]=new Audio('snd/'+n+'.ogg'));a.volume=v||.5;a.currentTime=0;a.play().catch(()=>{})}catch(e){}}
+function jot(t){snd('jot',.6);const d=new Date(),js=store.get('jots',[]),first=!js.some(x=>ymd(new Date(x.ts))===ymd(d));js.push({t,ts:+d});store.set('jots',js.slice(-300));
   const p2=n=>String(n).padStart(2,'0'),stamp=p2(d.getHours())+':'+p2(d.getMinutes())+':'+p2(d.getSeconds());
   const docKey='ghost:jotDoc:'+ymd(d);let cached=null;try{cached=localStorage.getItem(docKey)}catch(e){}
   if(cached!=null){try{let c=JSON.parse(cached);if(c&&!c.endsWith('\n'))c+='\n';localStorage.setItem(docKey,JSON.stringify(c+'▓. '+stamp+' // '+t+'\n'))}catch(e){}}
@@ -1287,7 +1288,7 @@ function lockArt(){const D=devicePixelRatio||1,W=Math.round(Math.min(screen.widt
   x.fillStyle=dim;x.fillText('z  z',W/2,gy-f*1.5);x.fillStyle=ink;x.fillText('the ghost is resting',W/2,gy+18*p);x.fillStyle=dim;x.fillText(m,W/2,gy+18*p+f*1.5);
   for(let i=Math.round(W*.08);i<W*.92;i+=12)x.fillRect(i,gy+18*p+f*4,5,2);return c}
 async function setLock(){if(!G||!G.setLock){toast('the lock screen is set on the device');return false}toast('drawing the lock screen');
-  try{await document.fonts.load('32px "ghost unifont"')}catch(e){}const r=G.setLock(lockArt().toDataURL('image/png').split(',')[1]);toast(r==='ok'?'the ghost is on your lock screen':'lock screen failed: '+r);return r==='ok'}
+  try{await document.fonts.load('32px "ghost unifont"')}catch(e){}const r=G.setLock(lockArt().toDataURL('image/png').split(',')[1]);if(r==='ok')snd('knock');toast(r==='ok'?'the ghost is on your lock screen':'lock screen failed: '+r);return r==='ok'}
 function rackSheet(){
   openSheet('rack · ghost v0.3',b=>{
     const tgl=(t,on,f)=>{const bt=h('button','tg',t);bt.type='button';bt.setAttribute('aria-pressed',!!on);bt.addEventListener('click',()=>f(bt));return bt};
@@ -1301,7 +1302,7 @@ function rackSheet(){
     b.append(mc);
     b.append(h('div','sec','// lock screen'));const lk=h('div','row');lk.append(tgl('draw the ghost',false,()=>setLock()),tgl('set a pin',false,()=>nat.settings('android.app.action.SET_NEW_PASSWORD')));b.append(lk);
     b.append(h('div','sec','// fx'));const fr=h('div','row');
-    fr.append(tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
+    fr.append(tgl('ghost sounds',fx.snd===undefined?TAB:fx.snd,bt=>{fx.snd=!(fx.snd===undefined?TAB:fx.snd);bt.setAttribute('aria-pressed',fx.snd);applyFx();snd('boo')}),tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
     hr.append(tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
       tgl('shell glitches',fx.shell,bt=>{fx.shell=!fx.shell;bt.setAttribute('aria-pressed',fx.shell);applyFx()}),
@@ -1531,7 +1532,7 @@ const tty=(()=>{
   const close=()=>{if(game.isOn())game.stop();el.classList.remove('on');cmd.blur()};
   $('#ttyX').addEventListener('click',close);
   el.addEventListener('click',e=>{if(e.target===el)close()});
-  return{game,open(){el.classList.add('on');if(!booted){booted=true;print('ghost shell · tty0 · '+apps.length+' apps on the bus','c');print('type an app name, a command, or help.','d')}cmd.value='';sug.replaceChildren();setTimeout(()=>cmd.focus(),120)},close,isOpen:()=>el.classList.contains('on')};
+  return{game,open(){snd('packet',.3);el.classList.add('on');if(!booted){booted=true;print('ghost shell · tty0 · '+apps.length+' apps on the bus','c');print('type an app name, a command, or help.','d')}cmd.value='';sug.replaceChildren();setTimeout(()=>cmd.focus(),120)},close,isOpen:()=>el.classList.contains('on')};
 })();
 
 press($('#kTty'),()=>tty.open(),()=>run('notify'));
@@ -1743,7 +1744,7 @@ function ggLine(){const n=new Date().getHours(),now=store.get('now',''),td=store
   if(now&&r<0.2)return'now › '+now;if(td&&r<0.35)return td+(td===1?' thing':' things')+' left today. one at a time.';
   if(r<0.5)return n<6?"it's late. the house creaks.":n<11?'morning. coffee first.':n<18?'midday haunt in progress.':'the lamps are on.';
   let t;do t=GGSAY[Math.floor(Math.random()*GGSAY.length)];while(t===GG.last&&GGSAY.length>1);return GG.last=t}
-function ggTantrum(){GG.busy=true;ggEyes('happy');ggSay('hehe… hehehe… hee',1300);nat.buzz();
+function ggTantrum(){GG.busy=true;setTimeout(()=>snd('dive'),1400);ggEyes('happy');ggSay('hehe… hehehe… hee',1300);nat.buzz();
   setTimeout(()=>{ggEyes('mad');ggSay('>:( hey. that tickles. stop.',1500);nat.buzz()},1400);
   setTimeout(()=>{GG.b.classList.remove('on');GG.el.classList.add('drag');const pts=[];for(let i=0;i<6;i++)pts.push({transform:`translate(${(Math.random()*(innerWidth-52)).toFixed(0)}px,${(60+Math.random()*(innerHeight-160)).toFixed(0)}px) rotate(${(Math.random()*40-20).toFixed(0)}deg)`});
     const a=GG.el.animate([{transform:`translate(${GG.x}px,${GG.y}px)`},...pts,{transform:`translate(${GG.x}px,${GG.y}px)`}],{duration:1900,easing:'ease-in-out'});
@@ -1760,7 +1761,7 @@ function ggMount(){
   el.addEventListener('pointerdown',e=>{down=true;moved=false;longed=false;sx=e.clientX;sy=e.clientY;ox=GG.x;oy=GG.y;el.setPointerCapture(e.pointerId);el.classList.add('drag');clearTimeout(lt);lt=setTimeout(()=>{if(!moved&&!GG.busy){longed=true;nat.buzz();ggMenu()}},550)});
   el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)>8){moved=true;clearTimeout(lt)}if(moved)ggPlace(ox+dx,oy+dy)});
   const up=()=>{if(!down)return;down=false;clearTimeout(lt);el.classList.remove('drag');if(moved){ggPlace(GG.x,GG.y,true);return}if(longed||GG.busy)return;
-    const t=Date.now();GG.taps=GG.taps.filter(x=>t-x<1600);GG.taps.push(t);if(GG.taps.length>=5){GG.taps=[];return ggTantrum()}ggSay(ggLine())};
+    const t=Date.now();GG.taps=GG.taps.filter(x=>t-x<1600);GG.taps.push(t);if(GG.taps.length>=5){GG.taps=[];return ggTantrum()}snd(Math.random()<.75?'boo':'whisper',.4);ggSay(ggLine())};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{down=false;clearTimeout(lt);el.classList.remove('drag')});
   el.addEventListener('contextmenu',e=>e.preventDefault());
   GG.drift=setInterval(()=>{if(down||GG.busy||document.hidden)return;const p=store.get('ggPos',{x:GG.x,y:GG.y});ggPlace(p.x+(Math.random()*36-18),p.y+(Math.random()*28-14))},6000);
