@@ -649,6 +649,7 @@ const setTheme=(t,auto)=>{theme=t;document.documentElement.dataset.theme=t;if(au
 function checkAuto(){if(!fx.auto)return;const want=sunPeriod()==='day'?store.get('themeDay','wada310'):store.get('themeNight','phosphor');if(want!==theme)setTheme(want,true)}
 document.documentElement.dataset.theme=theme;
 const TAB=Math.min(screen.width,screen.height)>=560;
+const JOTS={phone:'.md',tab:'.tab.md',mac:'.mac.md'},ME=TAB?'tab':'phone';
 const fx=store.get('fx',{rain:!TAB,scan:!TAB});
 const applyFx=()=>{nat.immersive(fx.bars);checkAuto();document.body.classList.toggle('norain',!fx.rain);document.body.classList.toggle('scan',!!fx.scan);store.set('fx',fx);emit('fx')};
 
@@ -666,10 +667,10 @@ function jot(t){const d=new Date(),js=store.get('jots',[]),first=!js.some(x=>ymd
   const docKey='ghost:jotDoc:'+ymd(d);let cached=null;try{cached=localStorage.getItem(docKey)}catch(e){}
   if(cached!=null){try{let c=JSON.parse(cached);if(c&&!c.endsWith('\n'))c+='\n';localStorage.setItem(docKey,JSON.stringify(c+'▓. '+stamp+' // '+t+'\n'))}catch(e){}}
   const line=(first&&cached==null?'# '+p2(d.getDate())+'.'+p2(d.getMonth()+1)+'.'+d.getFullYear()+'\n\n':'')+'▓. '+stamp+' // '+t+'\n';
-  const p=nat.writeDoc('jots/'+ymd(d)+'.md',line,true);emit('jot');nat.buzz();toast(p||!G?'jotted':'jotted (kept on the phone only)')}
+  const p=nat.writeDoc('jots/'+ymd(d)+JOTS[ME],line,true);emit('jot');nat.buzz();toast(p||!G?'jotted':'jotted (kept on the phone only)')}
 function rackDump(){const data={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ghost:'))data[k]=localStorage.getItem(k)}}catch(e){}return JSON.stringify({ghost:'rack',v:3,at:new Date().toISOString(),data})}
 function backup(quiet){const j=rackDump();let p='';
-  if(G&&G.writeDoc){p=nat.writeDoc('backups/rack-'+ymd()+'.json',j,false);nat.writeDoc('backups/rack-latest.json',j,false)}
+  if(G&&G.writeDoc){const bk='backups/'+(TAB?'tab-':'')+'rack-';p=nat.writeDoc(bk+ymd()+'.json',j,false);nat.writeDoc(bk+'latest.json',j,false)}
   else{try{navigator.clipboard.writeText(j).catch(()=>{});p='clipboard'}catch(e){}}
   if(p)store.set('lastBackup',ymd());if(!quiet)toast(p?'backup → '+p.replace(/^.*\/Documents\//,'documents/'):'backup failed');return p}
 let focusEnd=store.get('focusEnd',0);
@@ -769,7 +770,7 @@ const BOOM=(()=>{
     const body=Math.floor(Date.now()/1000)+'\t'+offset()+'\n'+list.map(x=>clean(x.label)+'\t'+x.url).join('\n')+'\n';
     try{G.writeDoc('boom/handoff-mac.tsv',body,false)}catch(e){toast('hand-off failed');return false}
     stop();toast('sent to the mac · '+list.length+(list.length>1?' songs':' song'));return true};
-  const takeHandoff=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('boom/handoff-phone.tsv'):null}catch(e){}if(!t||!t.trim())return;
+  const takeHandoff=()=>{if(TAB)return;let t=null;try{t=G&&G.readDoc?G.readDoc('boom/handoff-phone.tsv'):null}catch(e){}if(!t||!t.trim())return;
     const ls=t.split('\n').filter(Boolean),[ts,off]=ls[0].split('\t');const n=parseInt(ts,10)||0;
     if(n<=store.get('hoDone',0)||Date.now()/1000-n>900)return;store.set('hoDone',n);try{G.writeDoc('boom/handoff-phone.tsv','',false)}catch(e){}
     const items=ls.slice(1).map(l=>{const k=l.indexOf('\t');return k<0?null:{label:l.slice(0,k),url:l.slice(k+1)}}).filter(Boolean);
@@ -1354,7 +1355,7 @@ function editKey(i){
 const jotEd=(()=>{
   const el=$('#jotp'),ta=$('#jTa'),pv=$('#jPv'),led=$('#jLed'),title=$('#jTitle');
   let day=ymd(),mode='edit',timer=0,dirty=false;
-  const rel=d=>'jots/'+d+'.md';
+  const rel=d=>'jots/'+d+JOTS[ME];
   const shift=(d,n)=>{const[y,m,dd]=d.split('-').map(Number);return ymd(new Date(y,m-1,dd+n))};
   const fromLocal=d=>{const js=store.get('jots',[]).filter(x=>ymd(new Date(x.ts))===d);if(!js.length)return'';const[y,m,dd]=d.split('-');
     return'# '+dd+'.'+m+'.'+y+'\n\n'+js.map(x=>{const t=new Date(x.ts);return'▓. '+pad(t.getHours())+':'+pad(t.getMinutes())+':'+pad(t.getSeconds())+' // '+x.t}).join('\n')+'\n'};
@@ -1574,12 +1575,14 @@ const phoneTheme=t=>t==='olive'?'wada310':t;
 let pushT=0;
 function syncPush(){clearTimeout(pushT);pushT=setTimeout(()=>{if(!G||!G.writeDoc)return;
   const st=(k,v)=>({v,ts:sstamp[k]||0});
-  const o={from:'phone',focus:st('focusEnd',focusEnd||0),
+  const o={from:ME,focus:st('focusEnd',focusEnd||0),
     theme:st('theme',canonTheme(theme)),mode:st('mode',mode==='paper'?'paper':'text'),feedRead:{v:store.get('feedRead',[]).slice(-800)}};
-  try{G.writeDoc('state/phone.json',JSON.stringify(o),false)}catch(e){}},800)}
-function macJots(){if(!G||!G.readDoc)return[];let t=null;try{t=G.readDoc('jots/'+ymd()+'.mac.md')}catch(e){}if(!t)return[];
-  const d=new Date();return t.split('\n').map(l=>l.match(/^▓\. (\d\d):(\d\d):(\d\d) \/\/ (.*)$/)).filter(Boolean)
-    .map(m=>({t:m[4],mac:true,ts:new Date(d.getFullYear(),d.getMonth(),d.getDate(),+m[1],+m[2],+m[3]).getTime()}))}
+  try{G.writeDoc('state/'+ME+'.json',JSON.stringify(o),false)}catch(e){}},800)}
+function macJots(){if(!G||!G.readDoc)return[];const d=new Date(),out=[];
+  for(const k in JOTS){if(k===ME)continue;let t=null;try{t=G.readDoc('jots/'+ymd()+JOTS[k])}catch(e){}if(!t)continue;
+    for(const l of t.split('\n')){const m=l.match(/^▓\. (\d\d):(\d\d):(\d\d) \/\/ (.*)$/);
+      if(m)out.push({t:m[4],mac:true,ts:new Date(d.getFullYear(),d.getMonth(),d.getDate(),+m[1],+m[2],+m[3]).getTime()})}}
+  return out}
 function syncPull(force){if(!store.get('followMac',true)||!G||!G.readDoc)return;let r=null;try{r=JSON.parse(G.readDoc('state/mac.json')||'null')}catch(e){}
   const mj=macJots();if(mj.length!==macJ.length){macJ=mj;emit('jot')}
   if(!r)return;syncing=true;
