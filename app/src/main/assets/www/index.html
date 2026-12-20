@@ -951,57 +951,77 @@ const MODS={
     on('notif',paint);on('resume',paint);this.fast=paint;paint();
   }},
   vision:{name:'vision',sizes:[2,1],mount(b,m){
-    b.innerHTML='<div class="screen vis" id="vS"><canvas width="200" height="124" aria-label="vision panel: tap to glitch, long-press to load an image or video"></canvas><div class="vraw" id="vRaw"></div><svg class="duo" aria-hidden="true"><filter id="duo" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues="0 1"/><feFuncG type="table" tableValues="0 1"/><feFuncB type="table" tableValues="0 1"/></feComponentTransfer></filter></svg></div><div class="vcap"><span id="vL">src://city</span><span id="vR">f0000</span></div>';
+    b.innerHTML='<div class="screen vis" id="vS"><canvas width="200" height="124" aria-label="vision panel: tap to glitch, long-press to load an image or video"></canvas><div class="vraw" id="vRaw"></div><svg class="duo" aria-hidden="true"><filter id="duo" color-interpolation-filters="sRGB"><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncR type="table" tableValues="0 1"/><feFuncG type="table" tableValues="0 1"/><feFuncB type="table" tableValues="0 1"/></feComponentTransfer></filter></svg></div><div class="vcap"><span id="vL">src://ghost</span><span id="vR">f0000</span></div>';
     const LOOKS=['dither','tint','raw'];let look=store.get('visionLook','dither');
     const scr=$('#vS',b),raw=$('#vRaw',b),cv=$('canvas',b),cx=cv.getContext('2d',{willReadFrequently:true}),W=200,H=124,N=W*H;
     const img=cx.createImageData(W,H),px=new Uint32Array(img.data.buffer),buf=new Float32Array(N),base=new Float32Array(N);
     const tmp=document.createElement('canvas');tmp.width=W;tmp.height=H;const tc=tmp.getContext('2d',{willReadFrequently:true});
     const B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v=>(v+.5)/16);
-    let wins=[],drops=[],gl=0,scan=0,cA=0,cB=0,mode='city',video=null,frame=0;
+    let wins=[],gl=0,scan=0,cA=0,cB=0,mode='ghost',video=null,frame=0;
     m.aux('load',()=>nat.pickMedia());
-    const lookBtn=m.aux(look,()=>{look=LOOKS[(LOOKS.indexOf(look)+1)%LOOKS.length];store.set('visionLook',look);applyLook();toast('vision · '+look+(mode==='city'?' · load media to see it':''))});
+    const lookBtn=m.aux(look,()=>{look=LOOKS[(LOOKS.indexOf(look)+1)%LOOKS.length];store.set('visionLook',look);applyLook();toast('vision · '+look+(mode==='ghost'?' · load media to see it':''))});
     const rgb=v=>{const t=getComputedStyle(document.documentElement).getPropertyValue(v).trim().replace('#','');const n=t.length===3?t.split('').map(c=>c+c).join(''):t;return(255<<24)|(parseInt(n.slice(4,6),16)<<16)|(parseInt(n.slice(2,4),16)<<8)|parseInt(n.slice(0,2),16)};
     const colors=()=>{cA=rgb('--scr');cB=rgb('--sink');const ch=(c,k)=>((c>>>(k*8))&255)/255;const fs=b.querySelectorAll('#duo feComponentTransfer > *');fs.forEach((f,k)=>f.setAttribute('tableValues',ch(cA,k).toFixed(3)+' '+ch(cB,k).toFixed(3)))};
     const rnd=(s=>()=>(s=(s*1664525+1013904223)>>>0)/4294967296)(31);
-    const city=()=>{mode='city';wins=[];raw.replaceChildren();
-      for(let y=0;y<H;y++)for(let x=0;x<W;x++)base[y*W+x]=.97-.3*(y/H);
-      for(let y=0;y<H;y++)for(let x=0;x<W;x++){const d=Math.hypot(x-156,y-25);if(d<9)base[y*W+x]=1;else if(d<20)base[y*W+x]=Math.min(1,base[y*W+x]+.1*(1-(d-9)/11))}
-      let x=0;while(x<W){const w=5+rnd()*12|0,hh=34+rnd()*40|0;for(let yy=H-hh;yy<H;yy++)for(let xx=x;xx<Math.min(W,x+w);xx++)base[yy*W+xx]=(yy%4===1&&xx%3===1&&rnd()<.5)?.9:.4;x+=w}
-      x=-4;while(x<W){const w=9+rnd()*20|0,hh=36+rnd()*62|0,top=H-hh;
-        for(let yy=top;yy<H;yy++)for(let xx=Math.max(0,x);xx<Math.min(W,x+w);xx++)base[yy*W+xx]=.06;
-        if(rnd()<.35)for(let yy=top-9;yy<top;yy++){const xx=x+(w>>1);if(xx>=0&&xx<W)base[yy*W+xx]=.06}
-        for(let yy=top+3;yy<H-6;yy+=4)for(let xx=x+2;xx<x+w-2;xx+=3)if(xx>=0&&xx<W)wins.push({i:yy*W+xx,on:rnd()<.28});
-        x+=w+(rnd()*3|0)}
-      for(let k=0;k<2;k++){const y0=10+k*7,sag=8+k*5;for(let xx=0;xx<W;xx++){const y=y0+Math.round(sag*(1-((xx-W/2)/(W/2))**2));if(y>=0&&y<H)base[y*W+xx]=.04}}
-      for(let yy=H-5;yy<H;yy++)for(let xx=0;xx<W;xx++)base[yy*W+xx]=.07;
-      $('#vL',b).textContent='src://city'};
-    for(let k=0;k<70;k++)drops.push({x:Math.random()*W,y:Math.random()*H,l:3+Math.random()*5,v:2+Math.random()*2.5});
+    const GX=60,CELLS=[],CW=5,CH=7,COLS=W/CW|0,ROWS=Math.ceil(H/CH),GLY=Array.from({length:24},()=>rnd()*65536|0),grid=Array.from({length:COLS*ROWS},()=>rnd()*24|0);
+    for(let y=0;y<32;y++)for(let x=0;x<32;x++)CELLS.push({a:rnd(),b:rnd()*6.283,r:40+rnd()*120});
+    const rain=Array.from({length:COLS},()=>({y:rnd()*ROWS*2-ROWS,v:.12+rnd()*.3,l:5+rnd()*10|0}));
+    const CAB=[[18,0,66,52],[62,0,74,32],[104,0,100,22],[146,0,126,32],[186,0,134,52]].map(c=>({c,p:[rnd(),rnd()]}));
+    let t0=performance.now(),last=t0,run=0,boo=0;
+    const ghost=()=>{mode='ghost';wins=[];raw.replaceChildren();t0=performance.now();
+      for(let y=0;y<H;y++)for(let x=0;x<W;x++)base[y*W+x]=.02+.17*Math.max(0,1-Math.hypot((x-100)/84,(y-54)/56))**1.2;
+      $('#vL',b).textContent='src://ghost'};
+    const dot=(x,y,v)=>{x|=0;y|=0;if(x>=0&&x<W&&y>=0&&y<H)buf[y*W+x]=v};
+    const add=(x,y,v)=>{x|=0;y|=0;if(x>=0&&x<W&&y>=0&&y<H){const i=y*W+x;buf[i]=Math.min(1,buf[i]+v)}};
+    const line=(x0,y0,x1,y1,v)=>{const n=Math.max(1,Math.abs(x1-x0),Math.abs(y1-y0))|0;for(let i=0;i<=n;i++)add(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n,v)};
+    const ease=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
+    const scene=()=>{const now=performance.now(),dt=Math.min(.2,(now-last)/1000);last=now;const T=reduced?8:((now-t0)/1000)%30;
+      const eyes=T>1.2&&T<27,solid=T<2.6?0:T<6?ease((T-2.6)/3.4):T<21?1:1-ease((T-21)/2.6),dive=T>20.5&&T<27?ease((T-20.5)/2)*(1-ease((T-25.5)/1.5)):0,camo=T>11&&T<16.5?ease((T-11)/.9)*(1-ease((T-15.4)/1.1)):0;
+      run+=dt*(5+dive*70);
+      for(let c=0;c<COLS;c++){const r=rain[c];r.y+=r.v*(1+dive*2);if(r.y-r.l>ROWS){r.y=-Math.random()*8;r.v=.12+Math.random()*.3}
+        for(let k=0;k<r.l;k++){const g=(r.y|0)-k;if(g<0||g>=ROWS)continue;const q=g*COLS+c;if(Math.random()<.02)grid[q]=Math.random()*24|0;const m=GLY[grid[q]],v=(k?.8*(1-k/r.l)+.06:1)*(1-dive*.55)*(Math.abs(c*CW-100)<52?.55:1);for(let e=0;e<16;e++)if(m>>e&1)add(c*CW+(e&3),g*CH+(e>>2)+1,v)}}
+      const hz=86;for(let k=0;k<9;k++){const z=1-((k+run*.12)%9)/9,y=hz+Math.pow(1-z,2.6)*(H-hz);for(let x=0;x<W;x++)add(x,y,.06+.5*(1-z))}
+      for(let k=-9;k<=9;k++)line(100+k*9,hz,100+k*46,H,.26);
+      if(dive>0)for(let k=0;k<7;k++){const z=((k+run*.09)%7)/7,s=Math.pow(z,2.2),w=8+s*150,e=5+s*96,a=dive*(.15+z*.75);line(100-w,54-e,100+w,54-e,a);line(100-w,54+e,100+w,54+e,a);line(100-w,54-e,100-w,54+e,a);line(100+w,54-e,100+w,54+e,a)}
+      const tt=now/1000,by=14+Math.round(Math.sin(tt*1.7)*2.4),bx=GX+Math.round(Math.sin(tt*.6)*2)+(gl?((Math.random()*7|0)-3):0);
+      if(solid>.05)for(const q of CAB){const[x0,y0,x1,y1]=q.c,tx=x1+bx-GX,ty=y1+by-14,sw=Math.sin(tt*.9+x0)*7,n=70,hi=solid;for(const w of[0,1])for(let i=0;i<=n*hi;i++){const u=i/n,k=1-u;dot(k*k*x0+2*k*u*((x0+tx)/2+sw)+u*u*tx+w,k*k*y0+2*k*u*(ty*.75+10)+u*u*ty,w?.02:.9)}
+        if(solid>.9)for(let a=0;a<2;a++){q.p[a]=(q.p[a]+dt*(.35+a*.2))%1;const u=q.p[a],k=1-u,x=k*k*x0+2*k*u*((x0+tx)/2+sw)+u*u*tx,y=k*k*y0+2*k*u*(ty*.75+10)+u*u*ty;for(let d=0;d<9;d++)dot(x-1+d%3,y-1+(d/3|0),1)}}
+      const ring=f=>{if(solid<.6)return;for(let i=0;i<150;i++){const a=i/150*6.283+tt*.5;if((Math.sin(a)>0)!==f||i%15>10)continue;for(const[r,v]of[[60,1],[66,.55]])dot(bx+40+Math.cos(a)*r,by+50+Math.sin(a)*r*.2,v*solid)}};
+      ring(false);
+      const rows=GB.slice(),wv=Math.floor(tt*1.3)%2;if(wv){rows[6]='XXXXXXXXXXXXXXXX';rows[7]='.XXXXXXXXXXXXXX.';rows[8]='..XXXXXXXXXXXX..'}const A=rows.concat(HEM[Math.floor(tt*3)%2]),on=(x,y)=>y>=0&&y<16&&x>=0&&x<16&&A[y][x]==='X';
+      if(solid>0)for(let y=0;y<32;y++)for(let x=0;x<32;x++){const sx=x>>1,sy=y>>1;if(!on(sx,sy))continue;const q=CELLS[y*32+x],k=Math.max(0,Math.min(1,solid*1.7-q.a*.7)),o=1-k;if(o>.97)continue;
+        const X=bx+x*2.5+Math.cos(q.b)*q.r*o*o,Y=by+y*2.5+Math.sin(q.b)*q.r*o*o*.7,edge=!on(sx-1,sy)&&!(x&1)||!on(sx+1,sy)&&(x&1)||!on(sx,sy-1)&&!(y&1)||!on(sx,sy+1)&&(y&1),sh=.98-.3*Math.max(0,(sx-9)/6)-(y*2.5+tt*9&7)/7*.1;
+        for(let yy=0;yy<3;yy++)for(let xx=0;xx<3;xx++){const u=X+xx|0,v=Y+yy|0;if(u<0||u>=W||v<0||v>=H)continue;const i=v*W+u;if(camo>0&&q.a<camo*1.15){const wob=Math.round(Math.sin(v*.5+tt*7)*4),n=v*W+Math.max(0,Math.min(W-1,u+wob));buf[i]=edge?.5+.4*Math.sin(v*.35-tt*8):Math.min(1,base[n]*1.1+(Math.sin(v*.9+tt*10)>.86?.4:0))}else buf[i]=o>.02?.9:sh}}
+      if(eyes){const bl=tt%4.1>3.95||T<1.35||T>26.8,lk=[0,0,1,1,0,-1,-1,0][Math.floor(tt*.8)%8]*5,lit=solid<.55||camo>.5;for(const e of[5,9])for(let y=0;y<(bl?2:10);y++)for(let x=0;x<10;x++){if((y===0||y===9)&&(x===0||x===9)&&!bl)continue;dot(bx+e*5+lk+x,by+20+(bl?5:0)+y,lit?1:.01)}
+        if(!lit&&!bl)for(const e of[5,9])for(let d=0;d<4;d++)dot(bx+e*5+lk+6+(d&1),by+22+(d>>1),1);
+        if(boo>now)for(let y=0;y<11;y++)for(let x=0;x<10;x++)dot(bx+35+x,by+38+y,lit?1:.01)}
+      ring(true);
+      if(solid>.95&&camo<.3){const x0=bx-9,x1=bx+89,y0=by-5,y1=by+86;for(let i=0;i<9;i++){for(const[x,y,d,e]of[[x0,y0,1,1],[x1,y0,-1,1],[x0,y1,1,-1],[x1,y1,-1,-1]]){dot(x+i*d,y,.95);dot(x,y+i*e,.95)}}}};
     const grab=(src,sw,sh,into)=>{const s=Math.max(W/sw,H/sh);tc.drawImage(src,(W-sw*s)/2,(H-sh*s)/2,sw*s,sh*s);const d=tc.getImageData(0,0,W,H).data;let lo=1,hi=0;
       for(let k=0;k<N;k++){const v=(d[k*4]*.299+d[k*4+1]*.587+d[k*4+2]*.114)/255;into[k]=v;if(v<lo)lo=v;if(v>hi)hi=v}const r=Math.max(.05,hi-lo);for(let k=0;k<N;k++)into[k]=(into[k]-lo)/r};
-    const dithering=()=>mode==='city'||look==='dither';
+    const dithering=()=>mode==='ghost'||look==='dither';
     const loadSrc=src=>{if(video){video.pause();video=null}raw.replaceChildren();
-      if(!src){city();applyLook();return}
+      if(!src){ghost();applyLook();return}
       if(/\.(mp4|webm|mkv|mov|3gp|m4v)$/i.test(src)||src.startsWith('data:video')||src.startsWith('blob:')&&store.get('visionType','')==='video'){
         video=h('video');video.muted=true;video.loop=true;video.playsInline=true;video.setAttribute('playsinline','');video.src=src;raw.append(video);
-        video.addEventListener('error',()=>{toast('vision: cannot read that video');city();applyLook()});mode='video';$('#vL',b).textContent='src://video'}
-      else{const im=h('img');im.alt='';im.onload=()=>{grab(im,im.naturalWidth,im.naturalHeight,base);wins=[];mode='image';$('#vL',b).textContent='src://still';applyLook()};im.onerror=()=>{toast('vision: cannot read that image');city();applyLook()};im.src=src;raw.append(im)}
+        video.addEventListener('error',()=>{toast('vision: cannot read that video');ghost();applyLook()});mode='video';$('#vL',b).textContent='src://video'}
+      else{const im=h('img');im.alt='';im.onload=()=>{grab(im,im.naturalWidth,im.naturalHeight,base);wins=[];mode='image';$('#vL',b).textContent='src://still';applyLook()};im.onerror=()=>{toast('vision: cannot read that image');ghost();applyLook()};im.src=src;raw.append(im)}
       applyLook()};
     const draw=()=>{
       if(mode==='video'&&video&&video.readyState>=2){grab(video,video.videoWidth,video.videoHeight,buf)}else buf.set(base);
-      if(mode==='city'){for(const w of wins){if(Math.random()<.004)w.on=!w.on;if(w.on){buf[w.i]=.97;buf[w.i+1]=.97}}
-        for(const d of drops){d.y+=d.v;d.x-=d.v*.35;if(d.y>H){d.y=-d.l;d.x=Math.random()*(W+40)}for(let k=0;k<d.l;k++){const x=Math.round(d.x-k*.35),y=Math.round(d.y-k);if(x>=0&&x<W&&y>=0&&y<H){const i=y*W+x;buf[i]=buf[i]>.5?buf[i]-.35:buf[i]+.3}}}}
+      if(mode==='ghost')scene();
       scan=(scan+1)%(H+40);if(scan<H)for(let x=0;x<W;x++)buf[scan*W+x]*=.8;
       for(let y=0;y<H;y++){let off=0,inv=false;if(gl>0&&Math.random()<.2){off=(Math.random()*26-13)|0;inv=Math.random()<.3}
         const row=y*W,br=(y&3)*4;for(let x=0;x<W;x++){let sx=x+off;if(sx<0)sx+=W;else if(sx>=W)sx-=W;let v=buf[row+sx];if(inv)v=1-v;px[row+x]=v>B[br+(x&3)]?cB:cA}}
       if(gl>0)gl--;cx.putImageData(img,0,0);frame++;$('#vR',b).textContent='f'+String(frame%10000).padStart(4,'0')};
     let timer=0,inView=true,fc=0;
     const loop=()=>{clearInterval(timer);const go=inView&&!document.hidden&&!reduced;if(video)go?video.play().catch(()=>{}):video.pause();
-      if(go&&dithering())timer=setInterval(draw,mode==='video'?80:110);
+      if(go&&dithering())timer=setInterval(draw,mode==='video'?80:90);
       else if(go)timer=setInterval(()=>{fc++;$('#vR',b).textContent='f'+String(fc%10000).padStart(4,'0')},500)};
     function applyLook(){const d=dithering();scr.classList.toggle('raw',!d&&look==='raw');scr.classList.toggle('tint',!d&&look==='tint');lookBtn.textContent=look;if(d)draw();loop()}
     new IntersectionObserver(e=>{inView=e[0].isIntersecting;loop()}).observe(scr);
     document.addEventListener('visibilitychange',loop);
-    press(scr,()=>{gl=10;nat.buzz();glitch(scr);$('#vL',b).textContent='src://dive '+(Math.random()*65535|0).toString(16)},()=>nat.pickMedia());
+    press(scr,()=>{gl=10;boo=performance.now()+1100;if(mode==='ghost')snd('boo',.35);nat.buzz();glitch(scr);$('#vL',b).textContent='src://dive '+(Math.random()*65535|0).toString(16)},()=>nat.pickMedia());
     colors();loadSrc(store.get('vision',null));
     on('theme',()=>{colors();if(dithering())draw()});
     on('media',p=>{if(!p){toast('vision: copy failed');return}store.set('vision',p);loadSrc(p);toast('vision patched')});
