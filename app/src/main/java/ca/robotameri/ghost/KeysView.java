@@ -257,6 +257,13 @@ class KeysView extends View {
         stripH = 44 * dp;
         rowH = 54 * dp * s;
         numH = 42 * dp * s;
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        if (dm.widthPixels > dm.heightPixels) {
+            float fit = Math.min(1f, dm.heightPixels * 0.5f / (stripH + 4 * rowH + numH + 8 * dp));
+            stripH *= fit;
+            rowH *= fit;
+            numH *= fit;
+        }
         boolean hasNum = page.equals("abc") && ime.numRow();
         float total = stripH + (rows.size() - (hasNum ? 1 : 0)) * rowH + (hasNum ? numH : 0) + 8 * dp;
         setMeasuredDimension(MeasureSpec.getSize(wSpec), (int) total);

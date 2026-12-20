@@ -181,6 +181,11 @@ public class GhostKeys extends InputMethodService {
     }
 
     @Override
+    public boolean onEvaluateFullscreenMode() {
+        return false;
+    }
+
+    @Override
     public View onCreateInputView() {
         view = new KeysView(this);
         return view;
