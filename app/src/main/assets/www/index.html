@@ -1690,9 +1690,13 @@ const mon=(()=>{
     return n.pkg==='com.Slack'&&!room};
   const ago=w=>{const s=(Date.now()-w)/1e3;return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
   const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400))};
-  function ingest(flash){const d=nat.notifs();if(!d.granted)return false;let fresh=0;
-    for(const n of d.items||[]){const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when,sub:n.sub||'',conv:n.conv||''});skipped=skipped.slice(0,20);store.set('monSkip',skipped);try{G&&G.writeDoc&&G.writeDoc('state/monitor-skipped.json',JSON.stringify(skipped,null,1),false)}catch(e){}}continue}
-      feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();feed.unshift({id,key:n.key,pkg:n.pkg,app:n.app,acct:(n.sub||'').includes('@')?n.sub.trim().toLowerCase():'',chan:n.pkg==='com.Slack'&&(n.group||/#/.test((n.conv||'')+(n.title||'')))?monChan(n):'',title:n.conv&&n.conv!==n.title?n.conv+' · '+n.title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
+  const mkey=(a,b)=>(String(a||'')+'|'+String(b||'')).toLowerCase().replace(/[^a-z0-9|]+/g,'').slice(0,80);
+  const macMail=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/mail-signals.json'):null}catch(e){}if(!t)return[];
+    try{return(JSON.parse(t)||[]).map(m=>({key:'gm:'+m.id,pkg:'com.google.android.gm',app:'Gmail',title:m.from||'',text:m.subject||'',sub:m.acct||MONMAIL[0],when:m.when||Date.now(),link:m.link||'',src:'mac'}))}catch(e){return[]}};
+  function ingest(flash){const d=nat.notifs();if(!d.granted&&!G)return false;let fresh=0;
+    for(const n of[...(d.granted?d.items||[]:[]),...macMail()]){
+      if(n.pkg==='com.google.android.gm'){const k=mkey(n.title,n.text),dup=feed.find(x=>x.mk===k);if(dup&&n.link&&!dup.link){dup.link=n.link;save()}if(dup||seen.has('mk:'+k)){seen.add(n.key+'|'+n.when);continue}}const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when,sub:n.sub||'',conv:n.conv||''});skipped=skipped.slice(0,20);store.set('monSkip',skipped);try{G&&G.writeDoc&&G.writeDoc('state/monitor-skipped.json',JSON.stringify(skipped,null,1),false)}catch(e){}}continue}
+      feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();if(n.pkg==='com.google.android.gm')seen.add('mk:'+mkey(n.title,n.text));feed.unshift({id,mk:n.pkg==='com.google.android.gm'?mkey(n.title,n.text):'',link:n.link||'',key:n.key,pkg:n.pkg,app:n.app,acct:(n.sub||'').includes('@')?n.sub.trim().toLowerCase():'',chan:n.pkg==='com.Slack'&&(n.group||/#/.test((n.conv||'')+(n.title||'')))?monChan(n):'',title:n.conv&&n.conv!==n.title?n.conv+' · '+n.title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
     feed=feed.slice(0,40);save();return fresh}
   const pad2=n=>String(n).padStart(2,'0');
   function fit(){if(!el)return;const T=$('#monT',el),box=$('.mclk',el),land=innerWidth>innerHeight;T.style.fontSize='100px';
@@ -1720,12 +1724,14 @@ const mon=(()=>{
         r.replaceChildren(...[['clear',drop],['mute '+x.chan,()=>{const cur=monCfg();if(!cur.mute.includes(x.chan))cur.mute.push(x.chan);store.set('monitor',cur);feed=feed.filter(y=>y.chan!==x.chan);save();toast(x.chan+' muted · tags still reach you');paint()}],['keep',paint]].map(([t,f])=>{const bt=h('button','mtag','['+t+']');bt.type='button';bt.addEventListener('click',ev=>{ev.stopPropagation();f()});return bt}))});
       if(x.fresh){x.fresh=false;setTimeout(()=>r.classList.remove('new'),2600)}return r}))}
   function go(x){const mac=monCfg().mac&&(x.tag==='slack'||x.tag==='mail')&&G&&G.writeDoc;
-    if(mac){try{G.writeDoc('state/mac-open.json',JSON.stringify({ts:Date.now(),tag:x.tag,title:x.title||'',text:x.text||'',acct:x.acct||''}),false);toast('→ opening on the mac');nat.buzz();return}catch(e){}}
+    if(mac){try{G.writeDoc('state/mac-open.json',JSON.stringify({ts:Date.now(),tag:x.tag,title:x.title||'',text:x.text||'',acct:x.acct||'',link:x.link||''}),false);toast('→ opening on the mac');nat.buzz();return}catch(e){}}
+    if(String(x.key).startsWith('gm:')){toast('this one came from the mac · turn on taps open on the mac');return}
     nat.openNotif(x.key)}
   let boo=null;
   function ping(){nat.buzz();if(monCfg().sound)try{boo=boo||new Audio('snd/boo.ogg');boo.volume=.6;boo.currentTime=0;boo.play().catch(()=>{})}catch(e){}if(el){el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}}
   function onNotif(){const f=ingest(!!el);if(!el)return;if(f){ping();el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}paint()}
   setTimeout(()=>ingest(false),4000);
+  setInterval(()=>{if(G&&G.readDoc)onNotif()},20000);
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monSk" aria-label="show skipped notifications"></button><button type="button" id="monSw" aria-label="switch between online and out of office">[● online]</button><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
