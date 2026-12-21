@@ -94,12 +94,12 @@ html.paper #gg{filter:none}
 #mon header span:first-child{flex:1}
 #mon header button{background:none;border:0;color:var(--acc);font:inherit;font-size:16px;padding:0}
 #monLive{color:var(--acc)}
-#mon .mclk{padding:18px 0 14px;border-bottom:1px dashed var(--sdim)}
-#monT{display:flex;align-items:flex-end;font-size:clamp(72px,26vw,180px);line-height:.9;letter-spacing:-.04em}
-#monT i{font-style:normal;color:var(--acc);font-size:.6em;animation:blink 1s steps(1) infinite;margin:0 .05em}
+#mon .mclk{padding:22px 0 16px;border-bottom:1px dashed var(--sdim);container-type:inline-size}
+#monT{display:flex;align-items:flex-end;font-size:min(35cqw,30vh);line-height:.85;letter-spacing:-.03em;white-space:nowrap}
+#monT i{display:inline-block;width:.16em;height:.62em;background:var(--acc);animation:blink 1s steps(1) infinite;margin:0 .08em .1em .06em;font-size:1em}
 #monT small{font-size:.22em;color:var(--sdim);margin-bottom:.35em;letter-spacing:0}
-#monD{color:var(--sdim);font-size:16px;margin-top:8px}
-#monN{color:var(--acc);font-size:15px;margin-top:6px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#monD{color:var(--sdim);font-size:min(5.2cqw,22px);margin-top:10px}
+#monN{color:var(--acc);font-size:min(4.8cqw,20px);margin-top:8px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mon .mlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 6px 0}
 #mon .mr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 1.2ch;text-align:left;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--sdim);padding:8px 10px;font:inherit;font-size:15px;text-transform:none;transition:background .3s,color .3s}
 #mon .mr .mtag{color:var(--acc)}
@@ -113,7 +113,7 @@ html.paper #gg{filter:none}
 #mon footer{font-size:11px;color:var(--sdim);padding-top:8px;opacity:.7}
 #mon.ping header{animation:mping .6s steps(2) 4}
 @keyframes mping{50%{background:var(--acc);color:var(--bg)}}
-@media (orientation:landscape){#mon .mwrap{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr auto;column-gap:28px}#mon header,#mon footer{grid-column:1/-1}#mon .mclk{border-bottom:0;border-right:1px dashed var(--sdim);display:flex;flex-direction:column;justify-content:center;padding-right:18px}#monT{font-size:clamp(72px,13vw,200px)}}
+@media (orientation:landscape){#mon .mwrap{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr auto;column-gap:28px}#mon header,#mon footer{grid-column:1/-1}#mon .mclk{border-bottom:0;border-right:1px dashed var(--sdim);display:flex;flex-direction:column;justify-content:center;padding-right:18px}#monT{font-size:min(34cqw,40vh)}}
 .glitch{animation:gl .35s steps(4)}
 @keyframes gl{0%{transform:translate(3px,-1px);filter:hue-rotate(40deg)}25%{transform:translate(-4px,1px);clip-path:inset(10% 0 40% 0)}50%{transform:translate(2px,0);clip-path:inset(50% 0 5% 0)}75%{transform:translate(-1px,1px);filter:invert(1)}100%{transform:none}}
 </style>
@@ -1684,7 +1684,7 @@ const mon=(()=>{
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
-      +'<div class="mclk"><div id="monT"><span>--:--</span><i>▌</i><small id="monS">--</small></div><div id="monD"></div><div id="monN"></div></div>'
+      +'<div class="mclk"><div id="monT"><span>--:--</span><i></i><small id="monS">--</small></div><div id="monD"></div><div id="monN"></div></div>'
       +'<div class="mlist" id="monL"></div><footer>tap a signal to open · hold to clear · hold the clock for settings · back to leave</footer></div>';
     document.body.append(el);
     $('#monX',el).addEventListener('click',close);
