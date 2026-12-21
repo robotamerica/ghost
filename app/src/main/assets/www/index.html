@@ -116,6 +116,9 @@ html.paper #gg{filter:none}
 #mon .mr.gone{opacity:0;transform:translateX(30px);transition:.25s}
 #monC{color:var(--sdim);font-size:16px;margin-top:4px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #monC b{font-weight:normal;color:var(--sink)}
+#monW{display:block;background:none;border:0;padding:0;margin-top:4px;font:inherit;font-size:14px;color:var(--sdim);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+#monW .ok{color:var(--acc)}
+#monW .bad{color:var(--err,#e86671)}
 #mon .mr.meet{border-style:dashed}
 #mon .mr.meet.soon{background:var(--acc);color:var(--bg);border-style:solid;box-shadow:4px 4px 0 var(--sink)}
 #mon .mr.meet.soon .mtag,#mon .mr.meet.soon time,#mon .mr.meet.soon .mtx{color:var(--bg)}
@@ -1713,6 +1716,15 @@ const mon=(()=>{
   function calWarn(){const c=monCfg();if(c.ooo||!c.leads.length)return;const n=Date.now();let hit=null;
     for(const e of calEv())for(const L of c.leads){const t=e.start-L*6e4,k=e.id+'|'+e.start+'|'+L;if(n>=t&&n<t+150000&&!calFired.has(k)){calFired.add(k);hit={e,L}}}
     if(!hit)return;store.set('monCalFired',[...calFired].slice(-200));ping();toast((hit.e.meet?'meet':'cal')+' › '+hit.e.title+' · in '+hit.L+' min');if(el)paint()}
+  let wC=null,wAt=0;
+  const watchRd=()=>{if(Date.now()-wAt>15000){wAt=Date.now();let t=null;try{t=G&&G.readDoc?G.readDoc('state/watch.json'):null}catch(e){}try{wC=t?JSON.parse(t):null}catch(e){wC=null}}return wC};
+  function health(){const w=watchRd()||{},n=Date.now(),d=nat.notifs(),fresh=(x,lim)=>x&&x.at&&n-x.at<lim&&!/^failed|feed |blocked|not the work/.test(x.note||'');
+    return[['phone',d.granted&&d.bound!==false,d.granted?(d.bound===false?'listener asleep':'notification access on'):'no notification access'],
+      ['mail',fresh(w.gmail,4*6e4),(w.gmail&&w.gmail.note)||'no gmail tab seen'],
+      ['slack',fresh(w.slack,4*6e4),(w.slack&&w.slack.note)||'no slack tab seen'],
+      ['cal',fresh(w.cal,12*6e4),(w.cal&&w.cal.note)||'waiting'],
+      ['mac',!!(w.at&&n-w.at<4*6e4),w.at?'last word '+(ago(w.at)==='now'?'just now':ago(w.at)+' ago'):'no word from the mac']]}
+  function paintHealth(){if(!el)return;const b=$('#monW',el),H=health();b.replaceChildren(...H.flatMap(([k,ok],i)=>[...(i?[' · ']:[]),h('span',ok?'ok':'bad',(ok?'● ':'○ ')+k)]))}
   const slSig=t=>String(t||'').replace(/^[^:]{1,40}:\s+/,'');
   const macSlack=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/slack-signals.json'):null}catch(e){}if(!t)return[];
     try{return(JSON.parse(t)||[]).map(m=>{const ti=String(m.title||''),ch=(/#[\w.-]+/.exec(ti)||[])[0]||'',bx=String(m.text||''),who=(/^([^:]{1,40}):\s+/.exec(bx)||[])[1]||'';
@@ -1732,7 +1744,7 @@ const mon=(()=>{
     $('#monD',el).textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}).toLowerCase();
     const now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length;
     $('#monN',el).textContent=(now?'now › '+now:'')+(td?(now?'   ·   ':'')+td+' to do today':'');
-    if(d.getSeconds()%15===0||!$('#monC',el).firstChild){const nx=calNext();$('#monC',el).replaceChildren(...(nx?[nx]:[]))}
+    if(d.getSeconds()%15===0||!$('#monC',el).firstChild){const nx=calNext();$('#monC',el).replaceChildren(...(nx?[nx]:[]));paintHealth()}
     for(const r of el.querySelectorAll('.mr time[data-s]'))r.textContent=inMin(+r.dataset.s);
     for(const r of el.querySelectorAll('.mr time[data-w]'))r.textContent=ago(+r.dataset.w);
     const open=monOpenNow();if(open!==wasOpen){wasOpen=open;if(open&&feed.some(x=>x.held)){feed.forEach(x=>{if(x.held){x.held=false;x.fresh=true}});save();ping()}paint()}}
@@ -1770,10 +1782,11 @@ const mon=(()=>{
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monSk" aria-label="show skipped notifications"></button><button type="button" id="monSw" aria-label="switch between online and out of office">[● online]</button><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
-      +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div><div id="monC"></div></div>'
+      +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div><div id="monC"></div><button type="button" id="monW" aria-label="feed health, tap for details"></button></div>'
       +'<div class="mlist" id="monL"></div><footer>tap a signal to open it · hold to clear or mute · hold the clock for settings · back to leave</footer></div>';
     document.body.append(el);
     $('#monX',el).addEventListener('click',close);
+    $('#monW',el).addEventListener('click',()=>{const L=$('#monL',el);L.replaceChildren(h('div','mempty','feed health · tap a row to go back'),...health().map(([k,ok,note])=>{const r=h('button','mr');r.type='button';r.append(h('span','mtag',ok?'[● '+k+']':'[○ '+k+']'),h('b','',note));r.addEventListener('click',paint);return r}))});
     $('#monSk',el).addEventListener('click',()=>{const L=$('#monL',el);if(!skipped.length)return;
       L.replaceChildren(h('div','mempty','skipped · tap a row to go back'),...skipped.map(x=>{const r=h('button','mr');r.type='button';const tm=h('time','',ago(x.when));tm.dataset.w=x.when;
         r.append(h('span','mtag','['+x.app+' · '+x.why+']'),h('b','',x.title),tm,h('span','mtx',x.text));r.addEventListener('click',paint);return r}),
