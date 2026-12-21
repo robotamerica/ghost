@@ -479,6 +479,18 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public boolean dismissNotif(String key) {
+        GhostListener l = GhostListener.inst;
+        if (l == null || key == null) return false;
+        try {
+            l.cancelNotification(key);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
     public String notifs() {
         JSONObject o = new JSONObject();
         try {
