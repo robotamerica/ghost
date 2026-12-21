@@ -1649,7 +1649,7 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,480/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);emit('media',c.toDataURL('image/jpeg',.8))};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 
 const MONDEF={apps:{'com.Slack':'mention','com.google.android.gm':'all','com.microsoft.office.outlook':'all','com.google.android.calendar':'all','com.glip.mobile':'all'},words:['@kevin rowe','kevin rowe']};
-const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words}};
+const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words,mac:c.mac!==false,sound:c.sound!==false}};
 const MONTAG={'com.Slack':'slack','com.google.android.gm':'mail','com.microsoft.office.outlook':'mail','com.google.android.calendar':'cal','com.glip.mobile':'ring'};
 const mon=(()=>{
   let el=null,t=0,shiftT=0,feed=store.get('monLog',[]),seen=new Set(store.get('monSeen',[]));
@@ -1681,14 +1681,18 @@ const mon=(()=>{
     L.replaceChildren(...feed.slice(0,8).map(x=>{const r=h('button','mr'+(x.fresh?' new':''));r.type='button';
       const tm=h('time','',ago(x.when));tm.dataset.w=x.when;
       r.append(h('span','mtag','['+x.tag+']'),h('b','',x.title||x.app),tm,h('span','mtx',x.text||''));
-      press(r,()=>{nat.openNotif(x.key);feed=feed.filter(y=>y.id!==x.id);save();paint()},()=>{r.classList.add('gone');setTimeout(()=>{feed=feed.filter(y=>y.id!==x.id);save();paint()},250)});
+      press(r,()=>{go(x);feed=feed.filter(y=>y.id!==x.id);save();paint()},()=>{r.classList.add('gone');setTimeout(()=>{feed=feed.filter(y=>y.id!==x.id);save();paint()},250)});
       if(x.fresh){x.fresh=false;setTimeout(()=>r.classList.remove('new'),2600)}return r}))}
-  function onNotif(){if(!el)return;if(ingest(true)){nat.buzz();el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}paint()}
+  function go(x){const mac=monCfg().mac&&(x.tag==='slack'||x.tag==='mail')&&G&&G.writeDoc;
+    if(mac){try{G.writeDoc('state/mac-open.json',JSON.stringify({ts:Date.now(),tag:x.tag,title:x.title||'',text:x.text||''}),false);toast('→ opening on the mac');nat.buzz();return}catch(e){}}
+    nat.openNotif(x.key)}
+  let boo=null;
+  function onNotif(){if(!el)return;if(ingest(true)){nat.buzz();if(monCfg().sound)try{boo=boo||new Audio('snd/boo.ogg');boo.volume=.6;boo.currentTime=0;boo.play().catch(()=>{})}catch(e){}el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}paint()}
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
       +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div></div>'
-      +'<div class="mlist" id="monL"></div><footer>tap a signal to open · hold to clear · hold the clock for settings · back to leave</footer></div>';
+      +'<div class="mlist" id="monL"></div><footer>tap a signal to open it · hold to clear · hold the clock for settings · back to leave</footer></div>';
     document.body.append(el);
     $('#monX',el).addEventListener('click',close);
     press($('.mclk',el),null,()=>{close();setTimeout(monSheet,200)});
@@ -1703,7 +1707,7 @@ const mon=(()=>{
 function monSheet(){
   openSheet('work monitor',b=>{
     const tgl=(t,on,f)=>{const bt=h('button','tg',t);bt.type='button';bt.setAttribute('aria-pressed',!!on);bt.addEventListener('click',()=>f(bt));return bt};
-    const go=h('div','row');go.append(tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
+    const go=h('div','row');go.append(tgl('ghost sound',monCfg().sound,x=>{const cur=monCfg();cur.sound=!cur.sound;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.sound);if(cur.sound)try{new Audio('snd/boo.ogg').play().catch(()=>{})}catch(e){}}),tgl('taps open on the mac',monCfg().mac,x=>{const cur=monCfg();cur.mac=!cur.mac;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.mac);toast(cur.mac?'slack and mail open in firefox on the mac':'taps open on the phone')}),tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
     b.append(h('div','sec','// apps · tap to cycle  off › all › mentions'));
     const c=monCfg(),list=h('div','row');
     const pk=new Map(Object.keys(c.apps).map(p=>[p,MONTAG[p]||p]));
@@ -1907,7 +1911,7 @@ function ggTantrum(){GG.busy=true;setTimeout(()=>snd('dive'),1400);ggEyes('happy
   setTimeout(()=>{GG.b.classList.remove('on');GG.el.classList.add('drag');const pts=[];for(let i=0;i<6;i++)pts.push({transform:`translate(${(Math.random()*(innerWidth-52)).toFixed(0)}px,${(60+Math.random()*(innerHeight-160)).toFixed(0)}px) rotate(${(Math.random()*40-20).toFixed(0)}deg)`});
     const a=GG.el.animate([{transform:`translate(${GG.x}px,${GG.y}px)`},...pts,{transform:`translate(${GG.x}px,${GG.y}px)`}],{duration:1900,easing:'ease-in-out'});
     a.onfinish=()=>{GG.el.classList.remove('drag');ggEyes();ggSay('…ok. i’m fine.',1800);GG.busy=false}},3000)}
-function ggMenu(){openMenu('ghost',[['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
+function ggMenu(){openMenu('ghost',[['work monitor',()=>run('monitor')],['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
 function ggMount(){
   if(GG.el){GG.el.remove();GG.b.remove();GG.el=null;GG.b=null;clearInterval(GG.drift)}
   if(!fx.ghost)return;
