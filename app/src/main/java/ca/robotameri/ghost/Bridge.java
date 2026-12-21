@@ -482,9 +482,12 @@ public class Bridge {
     public String notifs() {
         JSONObject o = new JSONObject();
         try {
-            o.put("granted", listenerGranted());
+            boolean ok = listenerGranted();
+            o.put("granted", ok);
             JSONArray arr = new JSONArray();
             GhostListener l = GhostListener.inst;
+            o.put("bound", l != null);
+            if (ok && l == null) GhostListener.rebind(act);
             if (l != null) {
                 StatusBarNotification[] list = l.getActiveNotifications();
                 if (list != null) for (StatusBarNotification s : list) {

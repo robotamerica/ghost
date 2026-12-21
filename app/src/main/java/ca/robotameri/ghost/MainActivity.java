@@ -244,6 +244,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (GhostListener.inst == null) GhostListener.rebind(this);
         emit("resume", null);
     }
 
