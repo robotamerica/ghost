@@ -1687,17 +1687,22 @@ const mon=(()=>{
     const room=!!n.group||/^#/.test(n.conv||'')||/(^|\s)#[\w-]/.test(n.title||'')||/ in #/.test(n.title||'');
     if(c.words.some(w=>w&&low.includes(String(w).toLowerCase())))return true;
     if(room&&c.mute.includes(monChan(n))){why='muted';return false}
+    if(n.src==='mac')return true;
     return n.pkg==='com.Slack'&&!room};
   const ago=w=>{const s=(Date.now()-w)/1e3;return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
   const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400))};
   const mkey=(a,b)=>(String(a||'')+'|'+String(b||'')).toLowerCase().replace(/[^a-z0-9|]+/g,'').slice(0,80);
   const macMail=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/mail-signals.json'):null}catch(e){}if(!t)return[];
     try{return(JSON.parse(t)||[]).map(m=>({key:'gm:'+m.id,pkg:'com.google.android.gm',app:'Gmail',title:m.from||'',text:m.subject||'',sub:m.acct||MONMAIL[0],when:m.when||Date.now(),link:m.link||'',src:'mac'}))}catch(e){return[]}};
+  const slSig=t=>String(t||'').replace(/^[^:]{1,40}:\s+/,'');
+  const macSlack=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/slack-signals.json'):null}catch(e){}if(!t)return[];
+    try{return(JSON.parse(t)||[]).map(m=>{const ti=String(m.title||''),ch=(/#[\w.-]+/.exec(ti)||[])[0]||'',bx=String(m.text||''),who=(/^([^:]{1,40}):\s+/.exec(bx)||[])[1]||'';
+      return{key:'sl:'+m.id,pkg:'com.Slack',app:'Slack',title:ch?(who||ti):ti,conv:ch,group:!!ch,text:slSig(bx),when:m.when||Date.now(),src:'mac'}})}catch(e){return[]}};
   function ingest(flash){const d=nat.notifs();if(!d.granted&&!G)return false;let fresh=0;
-    for(const n of[...(d.granted?d.items||[]:[]),...macMail()]){
+    for(const n of[...(d.granted?d.items||[]:[]),...macMail(),...macSlack()]){
       if(n.src!=='mac'&&monCfg().quiet&&MONTAG[n.pkg]&&(monCfg().apps[n.pkg]||'off')!=='off'&&G&&G.dismissNotif){const dk=n.key;setTimeout(()=>{try{G.dismissNotif(dk)}catch(e){}},1500)}
-      if(n.pkg==='com.google.android.gm'){const k=mkey(n.title,n.text),dup=feed.find(x=>x.mk===k);if(dup&&n.link&&!dup.link){dup.link=n.link;save()}if(dup||seen.has('mk:'+k)){seen.add(n.key+'|'+n.when);continue}}const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when,sub:n.sub||'',conv:n.conv||''});skipped=skipped.slice(0,20);store.set('monSkip',skipped);try{G&&G.writeDoc&&G.writeDoc('state/monitor-skipped.json',JSON.stringify(skipped,null,1),false)}catch(e){}}continue}
-      feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();if(n.pkg==='com.google.android.gm')seen.add('mk:'+mkey(n.title,n.text));feed.unshift({id,mk:n.pkg==='com.google.android.gm'?mkey(n.title,n.text):'',link:n.link||'',key:n.key,pkg:n.pkg,app:n.app,acct:(n.sub||'').includes('@')?n.sub.trim().toLowerCase():'',chan:n.pkg==='com.Slack'&&(n.group||/#/.test((n.conv||'')+(n.title||'')))?monChan(n):'',title:n.conv&&n.conv!==n.title?n.conv+' · '+n.title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
+      if(n.pkg==='com.google.android.gm'||n.pkg==='com.Slack'){const k=n.pkg==='com.Slack'?'s|'+mkey('',slSig(n.text)):mkey(n.title,n.text),dup=feed.find(x=>x.mk===k);if(dup&&n.link&&!dup.link){dup.link=n.link;save()}if(dup||seen.has('mk:'+k)){seen.add(n.key+'|'+n.when);continue}}const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when,sub:n.sub||'',conv:n.conv||''});skipped=skipped.slice(0,20);store.set('monSkip',skipped);try{G&&G.writeDoc&&G.writeDoc('state/monitor-skipped.json',JSON.stringify(skipped,null,1),false)}catch(e){}}continue}
+      feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();const mk0=n.pkg==='com.Slack'?'s|'+mkey('',slSig(n.text)):n.pkg==='com.google.android.gm'?mkey(n.title,n.text):'';if(mk0)seen.add('mk:'+mk0);feed.unshift({id,mk:mk0,link:n.link||'',key:n.key,pkg:n.pkg,app:n.app,acct:(n.sub||'').includes('@')?n.sub.trim().toLowerCase():'',chan:n.pkg==='com.Slack'&&(n.group||/#/.test((n.conv||'')+(n.title||'')))?monChan(n):'',title:n.conv&&n.conv!==n.title?n.conv+' · '+n.title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
     feed=feed.slice(0,40);save();return fresh}
   const pad2=n=>String(n).padStart(2,'0');
   function fit(){if(!el)return;const T=$('#monT',el),box=$('.mclk',el),land=innerWidth>innerHeight;T.style.fontSize='100px';
