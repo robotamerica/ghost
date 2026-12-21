@@ -376,6 +376,14 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public void keepOn(boolean on) {
+        act.runOnUiThread(() -> {
+            if (on) act.getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else act.getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
+    }
+
+    @JavascriptInterface
     public boolean hasTorch() {
         return torchId != null;
     }

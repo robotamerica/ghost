@@ -88,6 +88,32 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 #ggb{position:fixed;z-index:46;max-width:64vw;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--acc);padding:6px 10px;font-size:16px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .25s;text-transform:lowercase}
 #ggb.on{opacity:1}
 html.paper #gg{filter:none}
+#mon{position:fixed;inset:0;z-index:70;background:var(--bg);color:var(--sink);display:flex;overflow:hidden;text-transform:lowercase}
+#mon .mwrap{flex:1;display:flex;flex-direction:column;min-height:0;padding:calc(var(--sat,0px) + 14px) 18px calc(var(--sab,0px) + 10px);transition:transform 2s}
+#mon header{display:flex;gap:1.5ch;align-items:center;font-size:13px;color:var(--sdim);border-bottom:2px solid var(--sink);padding:2px 0 6px}
+#mon header span:first-child{flex:1}
+#mon header button{background:none;border:0;color:var(--acc);font:inherit;font-size:16px;padding:0}
+#monLive{color:var(--acc)}
+#mon .mclk{padding:18px 0 14px;border-bottom:1px dashed var(--sdim)}
+#monT{display:flex;align-items:flex-end;font-size:clamp(72px,26vw,180px);line-height:.9;letter-spacing:-.04em}
+#monT i{font-style:normal;color:var(--acc);font-size:.6em;animation:blink 1s steps(1) infinite;margin:0 .05em}
+#monT small{font-size:.22em;color:var(--sdim);margin-bottom:.35em;letter-spacing:0}
+#monD{color:var(--sdim);font-size:16px;margin-top:8px}
+#monN{color:var(--acc);font-size:15px;margin-top:6px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mon .mlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 6px 0}
+#mon .mr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 1.2ch;text-align:left;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--sdim);padding:8px 10px;font:inherit;font-size:15px;text-transform:none;transition:background .3s,color .3s}
+#mon .mr .mtag{color:var(--acc)}
+#mon .mr b{font-weight:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mon .mr time{color:var(--sdim)}
+#mon .mr .mtx{grid-column:1/-1;color:var(--sdim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+#mon .mr.new{background:var(--acc);color:var(--bg);box-shadow:4px 4px 0 var(--sink)}
+#mon .mr.new .mtag,#mon .mr.new time,#mon .mr.new .mtx{color:var(--bg)}
+#mon .mr.gone{opacity:0;transform:translateX(30px);transition:.25s}
+#mon .mq{color:var(--sdim);padding:28px 0;text-align:center}
+#mon footer{font-size:11px;color:var(--sdim);padding-top:8px;opacity:.7}
+#mon.ping header{animation:mping .6s steps(2) 4}
+@keyframes mping{50%{background:var(--acc);color:var(--bg)}}
+@media (orientation:landscape){#mon .mwrap{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr auto;column-gap:28px}#mon header,#mon footer{grid-column:1/-1}#mon .mclk{border-bottom:0;border-right:1px dashed var(--sdim);display:flex;flex-direction:column;justify-content:center;padding-right:18px}#monT{font-size:clamp(72px,13vw,200px)}}
 .glitch{animation:gl .35s steps(4)}
 @keyframes gl{0%{transform:translate(3px,-1px);filter:hue-rotate(40deg)}25%{transform:translate(-4px,1px);clip-path:inset(10% 0 40% 0)}50%{transform:translate(2px,0);clip-path:inset(50% 0 5% 0)}75%{transform:translate(-1px,1px);filter:invert(1)}100%{transform:none}}
 </style>
@@ -591,7 +617,7 @@ const DEFAULT_KEYS=[
   {k:'cli',c:'c4',a:'pkg:com.termux'},{k:'web',c:'c5',a:'pkg:org.mozilla.firefox'},{k:'ai',c:'c1',a:'pkg:com.anthropic.claude'},{k:'mail',c:'c2',a:'pkg:com.google.android.gm'},
   {k:'auth',c:'c7',a:'pkg:com.google.android.apps.authenticator2'},{k:'map',c:'c3',a:'pkg:com.google.android.apps.maps'},{k:'git',c:'c6',a:'url:https://github.com/robotamerica'},{k:'cam',c:'c5',a:'pkg:com.google.android.GoogleCamera'}
 ];
-const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings']];
+const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings'],['monitor','work monitor']];
 const S={wifi:'android.settings.panel.action.INTERNET_CONNECTIVITY',bt:'android.settings.BLUETOOTH_SETTINGS',vol:'android.settings.panel.action.VOLUME',home:'android.settings.HOME_SETTINGS',notif:'android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS',power:'android.intent.action.POWER_USAGE_SUMMARY',storage:'android.settings.INTERNAL_STORAGE_SETTINGS',apps:'android.settings.APPLICATION_SETTINGS',about:'android.settings.DEVICE_INFO_SETTINGS',display:'android.settings.DISPLAY_SETTINGS'};
 
 const MOCK={
@@ -612,6 +638,7 @@ const nat={
   shade:()=>G?G.notifications():(toast('notification shade'),true),
   buzz(){try{G&&G.buzz()}catch(e){}},
   immersive:v=>{try{G&&G.immersive(!!v)}catch(e){}},
+  keepOn:v=>{try{G&&G.keepOn&&G.keepOn(!!v)}catch(e){}},
   termux:(c,b)=>G&&G.termux?G.termux(c,!!b):(toast('termux '+c),'ok'),
   writeDoc:(r,t,a)=>{try{return G&&G.writeDoc?G.writeDoc(r,t,!!a):''}catch(e){return''}},
   setWall:j=>{try{G&&G.setWall&&G.setWall(j)}catch(e){}},
@@ -709,6 +736,7 @@ function run(a){
   switch(kind){
     case'apps':return drawer.open();
     case'tty':return tty.open();
+    case'monitor':return mon.open();
     case'notify':return nat.shade()||toast('shade blocked here');
     case'rack':return rackSheet();
     case'theme':return setTheme(THEMES[(THEMES.indexOf(theme)+1)%THEMES.length]);
@@ -1357,6 +1385,7 @@ function rackSheet(){
     if(G&&G.allFiles&&!G.allFiles())mc.append(tgl('allow file access',false,()=>{G.askAllFiles();toast('turn on all files access for ghost')}));
     b.append(mc);
     b.append(h('div','sec','// lock screen'));const lk=h('div','row');lk.append(tgl('draw the ghost',false,()=>setLock()),tgl('set a pin',false,()=>nat.settings('android.app.action.SET_NEW_PASSWORD')));b.append(lk);
+    b.append(h('div','sec','// work monitor · time and the signals that need you'));{const wm=h('div','row');wm.append(tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('monitor settings',false,()=>{closeSheet();setTimeout(monSheet,250)}));b.append(wm)}
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('ghost sounds',fx.snd===undefined?TAB:fx.snd,bt=>{fx.snd=!(fx.snd===undefined?TAB:fx.snd);bt.setAttribute('aria-pressed',fx.snd);applyFx();snd('boo')}),tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
@@ -1520,6 +1549,7 @@ const tty=(()=>{
     rack:['rack settings',()=>{close();rackSheet()}],
     edit:['toggle rack edit',()=>{close();setEdit(!document.body.classList.contains('edit'))}],
     theme:['theme [wada310|onedark|phosphor]',a=>{const t=THEMES.includes(a)?a:THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];setTheme(t);print('theme → '+t,'c')}],
+    monitor:['work monitor · monitor set for its settings',a=>{close();setTimeout(()=>a==='set'?monSheet():mon.open(),200)}],
     matrix:['toggle rain',()=>{fx.rain=!fx.rain;applyFx();print('rain '+(fx.rain?'on':'off'),'c')}],
     bars:['hide or show android bars',()=>{fx.bars=!fx.bars;applyFx();print('system bars '+(fx.bars?'hidden · swipe an edge to peek':'shown'),'c')}],
     scan:['toggle scanlines',()=>{fx.scan=!fx.scan;applyFx();print('scanlines '+(fx.scan?'on':'off'),'c')}],
@@ -1618,7 +1648,76 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   if(f.type.startsWith('video')){emit('media',URL.createObjectURL(f));e.target.value='';return}
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,480/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);emit('media',c.toDataURL('image/jpeg',.8))};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 
+const MONDEF={apps:{'com.Slack':'mention','com.google.android.gm':'all','com.microsoft.office.outlook':'all','com.google.android.calendar':'all','com.glip.mobile':'all'},words:['kevin','km.nada','@km']};
+const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words}};
+const MONTAG={'com.Slack':'slack','com.google.android.gm':'mail','com.microsoft.office.outlook':'mail','com.google.android.calendar':'cal','com.glip.mobile':'ring'};
+const mon=(()=>{
+  let el=null,t=0,shiftT=0,feed=store.get('monLog',[]),seen=new Set(store.get('monSeen',[]));
+  const tag=n=>MONTAG[n.pkg]||(n.app||n.pkg||'app').toLowerCase().slice(0,6);
+  const pass=n=>{const c=monCfg(),mode=c.apps[n.pkg];if(!mode||mode==='off'||n.ongoing)return false;if(mode==='all')return true;
+    const t=(n.title||'')+' '+(n.text||''),low=t.toLowerCase();
+    const room=/(^|\s)#[\w-]/.test(n.title||'')||/ in #/.test(n.title||'');
+    if(c.words.some(w=>w&&low.includes(String(w).toLowerCase())))return true;
+    return n.pkg==='com.Slack'&&!room};
+  const ago=w=>{const s=(Date.now()-w)/1e3;return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
+  const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400))};
+  function ingest(flash){const d=nat.notifs();if(!d.granted)return false;let fresh=0;
+    for(const n of d.items||[]){const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n))continue;
+      feed=feed.filter(x=>x.key!==n.key);feed.unshift({id,key:n.key,pkg:n.pkg,app:n.app,title:n.title,text:n.text,when:n.when,tag:tag(n),fresh:flash});fresh++}
+    if(fresh){feed=feed.slice(0,40);save()}return fresh}
+  const pad2=n=>String(n).padStart(2,'0');
+  function clock(){if(!el)return;const d=new Date();$('#monT',el).firstChild.textContent=pad2(d.getHours())+':'+pad2(d.getMinutes());$('#monS',el).textContent=pad2(d.getSeconds());
+    $('#monD',el).textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}).toLowerCase();
+    const now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length;
+    $('#monN',el).textContent=(now?'now › '+now:'')+(td?(now?'   ·   ':'')+td+' to do today':'');
+    for(const r of el.querySelectorAll('.mr time'))r.textContent=ago(+r.dataset.w)}
+  function paint(){if(!el)return;const L=$('#monL',el),d=nat.notifs();
+    $('#monLive',el).textContent=!d.granted?'○ no signal access':'● live · '+feed.length+(feed.length===1?' signal':' signals');
+    if(!d.granted){L.replaceChildren(grantBox('the monitor needs notification access'));return}
+    if(!feed.length){L.replaceChildren(h('div','mq','quiet channel · nothing needs you'));return}
+    L.replaceChildren(...feed.slice(0,8).map(x=>{const r=h('button','mr'+(x.fresh?' new':''));r.type='button';
+      const tm=h('time','',ago(x.when));tm.dataset.w=x.when;
+      r.append(h('span','mtag','['+x.tag+']'),h('b','',x.title||x.app),tm,h('span','mtx',x.text||''));
+      press(r,()=>{nat.openNotif(x.key);feed=feed.filter(y=>y.id!==x.id);save();paint()},()=>{r.classList.add('gone');setTimeout(()=>{feed=feed.filter(y=>y.id!==x.id);save();paint()},250)});
+      if(x.fresh){x.fresh=false;setTimeout(()=>r.classList.remove('new'),2600)}return r}))}
+  function onNotif(){if(!el)return;if(ingest(true)){nat.buzz();el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}paint()}
+  function open(){if(el)return;closeMenu&&closeMenu();
+    el=h('div');el.id='mon';
+    el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
+      +'<div class="mclk"><div id="monT"><span>--:--</span><i>▌</i><small id="monS">--</small></div><div id="monD"></div><div id="monN"></div></div>'
+      +'<div class="mlist" id="monL"></div><footer>tap a signal to open · hold to clear · hold the clock for settings · back to leave</footer></div>';
+    document.body.append(el);
+    $('#monX',el).addEventListener('click',close);
+    press($('.mclk',el),null,()=>{close();setTimeout(monSheet,200)});
+    nat.keepOn(true);ingest(false);clock();paint();
+    t=setInterval(()=>{clock()},1000);
+    shiftT=setInterval(()=>{if(el)$('.mwrap',el).style.transform=`translate(${(Math.random()*10-5)|0}px,${(Math.random()*10-5)|0}px)`},60000);
+  }
+  function close(){if(!el)return;clearInterval(t);clearInterval(shiftT);el.remove();el=null;nat.keepOn(false)}
+  on('notif',onNotif);
+  return{open,close,isOpen:()=>!!el,clear:()=>{feed=[];save();paint()},refilter:()=>{feed=feed.filter(x=>{const c=monCfg().apps[x.pkg];return c&&c!=='off'});save()}};
+})();
+function monSheet(){
+  openSheet('work monitor',b=>{
+    const tgl=(t,on,f)=>{const bt=h('button','tg',t);bt.type='button';bt.setAttribute('aria-pressed',!!on);bt.addEventListener('click',()=>f(bt));return bt};
+    const go=h('div','row');go.append(tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
+    b.append(h('div','sec','// apps · tap to cycle  off › all › mentions'));
+    const c=monCfg(),list=h('div','row');
+    const pk=new Map(Object.keys(c.apps).map(p=>[p,MONTAG[p]||p]));
+    for(const n of nat.notifs().items||[])if(!pk.has(n.pkg))pk.set(n.pkg,(n.app||n.pkg).toLowerCase());
+    const label=(p,m)=>pk.get(p)+' · '+(m==='mention'?'mentions':m||'off');
+    for(const[p]of pk){const bt=tgl(label(p,c.apps[p]),c.apps[p]&&c.apps[p]!=='off',x=>{const cur=monCfg(),m=cur.apps[p]||'off',nx=m==='off'?'all':m==='all'?'mention':'off';
+      cur.apps[p]=nx;store.set('monitor',cur);mon.refilter();x.textContent=label(p,nx);x.setAttribute('aria-pressed',nx!=='off')});list.append(bt)}
+    b.append(list);
+    b.append(h('div','sec','// mention words · slack channels only reach you when one of these is in it. direct messages always do'));
+    const f=h('form','row'),i=h('input','nowin');i.type='text';i.value=c.words.join(', ');i.setAttribute('aria-label','mention words, comma separated');
+    const sv=tgl('save',false,()=>{const cur=monCfg();cur.words=i.value.split(',').map(s=>s.trim()).filter(Boolean);store.set('monitor',cur);toast('mention words saved')});
+    f.addEventListener('submit',e=>{e.preventDefault();sv.click()});f.append(i,sv);b.append(f);
+  });
+}
+
 window.onShell=(ev,arg)=>{
+  if((ev==='back'||ev==='home')&&mon.isOpen()){mon.close();if(ev==='back')return}
   if(ev==='back'){if(boomSheet.isOpen())boomSheet.close();else if(menu.classList.contains('on'))closeMenu();else if(jotEd.isOpen())jotEd.close();else if(tty.isOpen()){if(tty.game.isOn())tty.game.stop();else tty.close()}else if(drawer.isOpen())drawer.close();else if(sheet.classList.contains('on'))closeSheet();else if(document.body.classList.contains('edit'))setEdit(false);else rack.scrollTo({top:0,behavior:'smooth'})}
   else if(ev==='home'){closeMenu();if(jotEd.isOpen())jotEd.close();tty.close();drawer.close();closeSheet();document.body.classList.remove('edit');rack.scrollTo({top:0,behavior:'smooth'})}
   else if(ev==='resume'){loadApps();emit('apps');emit('resume');emit('tick');emit('notif')}
