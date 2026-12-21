@@ -500,6 +500,8 @@ public class Bridge {
                     j.put("app", appLabel(s.getPackageName()));
                     j.put("title", t == null ? "" : t.toString());
                     j.put("text", x == null ? "" : x.toString());
+                    CharSequence sub = e.getCharSequence(Notification.EXTRA_SUB_TEXT);
+                    j.put("sub", sub == null ? "" : sub.toString());
                     j.put("when", s.getPostTime());
                     j.put("ongoing", s.isOngoing());
                     j.put("clearable", s.isClearable());

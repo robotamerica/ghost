@@ -1389,7 +1389,7 @@ function rackSheet(){
     if(G&&G.allFiles&&!G.allFiles())mc.append(tgl('allow file access',false,()=>{G.askAllFiles();toast('turn on all files access for ghost')}));
     b.append(mc);
     b.append(h('div','sec','// lock screen'));const lk=h('div','row');lk.append(tgl('draw the ghost',false,()=>setLock()),tgl('set a pin',false,()=>nat.settings('android.app.action.SET_NEW_PASSWORD')));b.append(lk);
-    b.append(h('div','sec','// work monitor · time and the signals that need you'));{const wm=h('div','row');wm.append(tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('monitor settings',false,()=>{closeSheet();setTimeout(monSheet,250)}));b.append(wm)}
+    b.append(h('div','sec','// work monitor · time and the signals that need you'));{const wm=h('div','row');wm.append(tgl('corner swipe opens it',store.get('cornerMon',true),x=>{const v=!store.get('cornerMon',true);store.set('cornerMon',v);x.setAttribute('aria-pressed',v);toast(v?'swipe up and in from a bottom corner':'corner swipe off')}),tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('monitor settings',false,()=>{closeSheet();setTimeout(monSheet,250)}));b.append(wm)}
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('ghost sounds',fx.snd===undefined?TAB:fx.snd,bt=>{fx.snd=!(fx.snd===undefined?TAB:fx.snd);bt.setAttribute('aria-pressed',fx.snd);applyFx();snd('boo')}),tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
@@ -1645,6 +1645,12 @@ function edgePick(side,done){const[k,,,nm]=EDGES[side];
   document.addEventListener('touchend',e=>{if(sx==null)return;const t=e.changedTouches[0],dx=t.clientX-sx,dy=Math.abs(t.clientY-sy),s=side;sx=null;
     if(dy>90)return;if(!((s==='L'&&dx>60)||(s==='R'&&dx<-60)))return;const p=edgeApp(s);if(!p||p==='off')return;nat.buzz();launch(p)},{passive:true,capture:true});
   const tab=s=>{const d=h('div','etab '+s);d.setAttribute('aria-hidden','true');document.body.append(d)};tab('l');tab('r')}
+{let cx=null,cy=0;const busy=()=>mon.isOpen()||sheet.classList.contains('on')||tty.isOpen()||jotEd.isOpen()||document.body.classList.contains('edit');
+  document.addEventListener('touchstart',e=>{cx=null;if(e.touches.length!==1||busy())return;const t=e.touches[0],W=innerWidth,H=innerHeight,inX=Math.min(t.clientX,W-t.clientX);
+    if(store.get('cornerMon',true)&&inX<110&&t.clientY>H-240&&t.clientY<H-40){cx=t.clientX;cy=t.clientY}},{passive:true,capture:true});
+  document.addEventListener('touchend',e=>{if(cx==null)return;const t=e.changedTouches[0],W=innerWidth,dx=t.clientX-cx,dy=cy-t.clientY,left=cx<W/2;cx=null;
+    if(dy<60||(left?dx:-dx)<60||Math.abs((left?dx:-dx)-dy)>Math.max(dx<0?-dx:dx,dy)*.9)return;
+    nat.buzz();mon.open();setTimeout(()=>{if(drawer.isOpen())drawer.close()},60)},{passive:true,capture:true})}
 {let y0=null;const dock=$('.dock');dock.addEventListener('pointerdown',e=>{y0=e.clientY});dock.addEventListener('pointerup',e=>{if(y0!=null&&y0-e.clientY>50)drawer.open();y0=null})}
 {let y0=null;rack.addEventListener('touchstart',e=>{y0=rack.scrollTop<=0?e.touches[0].clientY:null},{passive:true});rack.addEventListener('touchend',e=>{if(y0!=null&&e.changedTouches[0].clientY-y0>90)run('notify');y0=null},{passive:true})}
 
@@ -1652,6 +1658,7 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   if(f.type.startsWith('video')){emit('media',URL.createObjectURL(f));e.target.value='';return}
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,480/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);emit('media',c.toDataURL('image/jpeg',.8))};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 
+const MONMAIL='kevin.exactus@gmail.com';
 const MONDEF={apps:{'com.Slack':'mention','com.google.android.gm':'all','com.microsoft.office.outlook':'all','com.google.android.calendar':'all','com.glip.mobile':'all'},words:['@kevin rowe','kevin rowe']};
 const MONHOURS={tz:'America/New_York',days:{1:[7,16],2:[7,16],3:[7,16],4:[7,16],5:[7,11]}};
 const monClock=(at)=>{const t=at||new Date();try{const p={};for(const x of new Intl.DateTimeFormat('en-US',{timeZone:MONHOURS.tz,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(t))p[x.type]=x.value;
@@ -1669,7 +1676,8 @@ const MONTAG={'com.Slack':'slack','com.google.android.gm':'mail','com.microsoft.
 const mon=(()=>{
   let el=null,t=0,shiftT=0,feed=store.get('monLog',[]),seen=new Set(store.get('monSeen',[]));
   const tag=n=>MONTAG[n.pkg]||(n.app||n.pkg||'app').toLowerCase().slice(0,6);
-  const pass=n=>{const c=monCfg(),mode=c.apps[n.pkg];if(!mode||mode==='off'||n.ongoing)return false;if(mode==='all')return true;
+  const pass=n=>{const c=monCfg(),mode=c.apps[n.pkg];if(!mode||mode==='off'||n.ongoing)return false;
+    if(n.pkg==='com.google.android.gm'&&n.sub&&n.sub.includes('@')&&!n.sub.toLowerCase().includes(MONMAIL))return false;if(mode==='all')return true;
     const t=(n.title||'')+' '+(n.text||''),low=t.toLowerCase();
     const room=/(^|\s)#[\w-]/.test(n.title||'')||/ in #/.test(n.title||'');
     if(c.words.some(w=>w&&low.includes(String(w).toLowerCase())))return true;
