@@ -1698,7 +1698,9 @@ const mon=(()=>{
     if(n.src==='mac')return true;
     return n.pkg==='com.Slack'&&!room};
   const ago=w=>{const s=(Date.now()-w)/1e3;return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
-  const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400))};
+  let mirT=0;
+  const mirror=()=>{clearTimeout(mirT);mirT=setTimeout(()=>{try{if(G&&G.writeDoc)G.writeDoc('state/monitor-feed.json',JSON.stringify({at:Date.now(),ooo:monCfg().ooo,open:monOpenNow(),next:monNext(),items:feed.slice(0,12).map(x=>({id:x.id,tag:x.tag,title:x.title||x.app||'',text:x.text||'',when:x.when,link:x.link||'',acct:x.acct||'',held:!!x.held}))}),false)}catch(e){}},1500)};
+  const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400));mirror()};
   const mkey=(a,b)=>(String(a||'')+'|'+String(b||'')).toLowerCase().replace(/[^a-z0-9|]+/g,'').slice(0,80);
   const macMail=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/mail-signals.json'):null}catch(e){}if(!t)return[];
     try{return(JSON.parse(t)||[]).map(m=>({key:'gm:'+m.id,pkg:'com.google.android.gm',app:'Gmail',title:m.from||'',text:m.subject||'',sub:m.acct||MONMAIL[0],when:m.when||Date.now(),link:m.link||'',src:'mac'}))}catch(e){return[]}};
@@ -1749,7 +1751,7 @@ const mon=(()=>{
     for(const r of el.querySelectorAll('.mr time[data-w]'))r.textContent=ago(+r.dataset.w);
     const open=monOpenNow();if(open!==wasOpen){wasOpen=open;if(open&&feed.some(x=>x.held)){feed.forEach(x=>{if(x.held){x.held=false;x.fresh=true}});save();ping()}paint()}}
   let wasOpen=monOpenNow();
-  function paint(){if(!el)return;const L=$('#monL',el),d=nat.notifs();
+  function paint(){mirror();if(!el)return;const L=$('#monL',el),d=nat.notifs();
     const vis=feed.filter(x=>!x.held),wait=feed.length-vis.length;
     $('#monLive',el).textContent=!d.granted?'○ no signal access':d.bound===false?'○ signals asleep · waking':monOpenNow()?'● live · '+vis.length+(vis.length===1?' signal':' signals'):monCfg().ooo?'○ ooo'+(wait?' · '+wait+' waiting':''):'○ '+(monHolToday()||'off hours')+(wait?' · '+wait+' waiting':'')+' · back '+monNext();
     const sk=$('#monSk',el);sk.textContent=skipped.length?'· '+skipped.length+' skipped':'';
