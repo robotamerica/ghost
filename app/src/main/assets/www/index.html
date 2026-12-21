@@ -90,18 +90,18 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 html.paper #gg{filter:none}
 #mon{position:fixed;inset:0;z-index:70;background:var(--bg);color:var(--sink);display:flex;overflow:hidden;text-transform:lowercase}
 #mon .mwrap{flex:1;display:flex;flex-direction:column;min-height:0;padding:calc(var(--sat,0px) + 14px) 18px calc(var(--sab,0px) + 10px);transition:transform 2s}
-#mon header{display:flex;gap:1.5ch;align-items:center;font-size:13px;color:var(--sdim);border-bottom:2px solid var(--sink);padding:2px 0 6px}
+#mon header{display:flex;gap:1.5ch;align-items:center;font-size:14px;color:var(--sdim);border-bottom:2px solid var(--sink);padding:2px 0 6px}
 #mon header span:first-child{flex:1}
 #mon header button{background:none;border:0;color:var(--acc);font:inherit;font-size:16px;padding:0}
 #monLive{color:var(--acc)}
-#mon .mclk{padding:22px 0 16px;border-bottom:1px dashed var(--sdim);container-type:inline-size}
-#monT{display:flex;align-items:flex-end;font-size:min(35cqw,30vh);line-height:.85;letter-spacing:-.03em;white-space:nowrap}
-#monT i{display:inline-block;width:.16em;height:.62em;background:var(--acc);animation:blink 1s steps(1) infinite;margin:0 .08em .1em .06em;font-size:1em}
-#monT small{font-size:.22em;color:var(--sdim);margin-bottom:.35em;letter-spacing:0}
-#monD{color:var(--sdim);font-size:min(5.2cqw,22px);margin-top:10px}
-#monN{color:var(--acc);font-size:min(4.8cqw,20px);margin-top:8px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mon .mclk{padding:18px 0 14px;border-bottom:1px dashed var(--sdim);min-width:0}
+#monT{display:inline-block;align-self:flex-start;font-size:100px;line-height:.82;white-space:nowrap;letter-spacing:0;color:var(--sink)}
+#monT b{font-weight:normal;color:var(--acc);animation:blink 1s steps(1) infinite}
+#monR{display:flex;justify-content:space-between;align-items:baseline;gap:1ch;margin-top:14px;font-size:20px;color:var(--sdim)}
+#monS{color:var(--acc);flex:none}
+#monN{color:var(--acc);font-size:18px;margin-top:8px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #mon .mlist{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:12px 6px 6px 0}
-#mon .mr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 1.2ch;text-align:left;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--sdim);padding:8px 10px;font:inherit;font-size:15px;text-transform:none;transition:background .3s,color .3s}
+#mon .mr{display:grid;grid-template-columns:auto 1fr auto;gap:2px 1.2ch;text-align:left;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--sdim);padding:9px 11px;font:inherit;font-size:16px;text-transform:none;transition:background .3s,color .3s}
 #mon .mr .mtag{color:var(--acc)}
 #mon .mr b{font-weight:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #mon .mr time{color:var(--sdim)}
@@ -109,11 +109,11 @@ html.paper #gg{filter:none}
 #mon .mr.new{background:var(--acc);color:var(--bg);box-shadow:4px 4px 0 var(--sink)}
 #mon .mr.new .mtag,#mon .mr.new time,#mon .mr.new .mtx{color:var(--bg)}
 #mon .mr.gone{opacity:0;transform:translateX(30px);transition:.25s}
-#mon .mq{color:var(--sdim);padding:28px 0;text-align:center}
-#mon footer{font-size:11px;color:var(--sdim);padding-top:8px;opacity:.7}
+#mon .mempty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--sdim);font-size:17px;padding:24px 0}
+#mon footer{font-size:12px;color:var(--sdim);padding-top:8px;opacity:.7}
 #mon.ping header{animation:mping .6s steps(2) 4}
 @keyframes mping{50%{background:var(--acc);color:var(--bg)}}
-@media (orientation:landscape){#mon .mwrap{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr auto;column-gap:28px}#mon header,#mon footer{grid-column:1/-1}#mon .mclk{border-bottom:0;border-right:1px dashed var(--sdim);display:flex;flex-direction:column;justify-content:center;padding-right:18px}#monT{font-size:min(34cqw,40vh)}}
+@media (orientation:landscape){#mon .mwrap{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto 1fr auto;column-gap:28px}#mon header,#mon footer{grid-column:1/-1}#mon .mclk{border-bottom:0;border-right:1px dashed var(--sdim);display:flex;flex-direction:column;justify-content:center;padding-right:18px}}
 .glitch{animation:gl .35s steps(4)}
 @keyframes gl{0%{transform:translate(3px,-1px);filter:hue-rotate(40deg)}25%{transform:translate(-4px,1px);clip-path:inset(10% 0 40% 0)}50%{transform:translate(2px,0);clip-path:inset(50% 0 5% 0)}75%{transform:translate(-1px,1px);filter:invert(1)}100%{transform:none}}
 </style>
@@ -1648,7 +1648,7 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
   if(f.type.startsWith('video')){emit('media',URL.createObjectURL(f));e.target.value='';return}
   const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas'),s=Math.min(1,480/im.width);c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);emit('media',c.toDataURL('image/jpeg',.8))};im.src=rd.result};rd.readAsDataURL(f);e.target.value=''});
 
-const MONDEF={apps:{'com.Slack':'mention','com.google.android.gm':'all','com.microsoft.office.outlook':'all','com.google.android.calendar':'all','com.glip.mobile':'all'},words:['kevin','km.nada','@km']};
+const MONDEF={apps:{'com.Slack':'mention','com.google.android.gm':'all','com.microsoft.office.outlook':'all','com.google.android.calendar':'all','com.glip.mobile':'all'},words:['@kevin rowe','kevin rowe']};
 const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words}};
 const MONTAG={'com.Slack':'slack','com.google.android.gm':'mail','com.microsoft.office.outlook':'mail','com.google.android.calendar':'cal','com.glip.mobile':'ring'};
 const mon=(()=>{
@@ -1666,7 +1666,10 @@ const mon=(()=>{
       feed=feed.filter(x=>x.key!==n.key);feed.unshift({id,key:n.key,pkg:n.pkg,app:n.app,title:n.title,text:n.text,when:n.when,tag:tag(n),fresh:flash});fresh++}
     if(fresh){feed=feed.slice(0,40);save()}return fresh}
   const pad2=n=>String(n).padStart(2,'0');
-  function clock(){if(!el)return;const d=new Date();$('#monT',el).firstChild.textContent=pad2(d.getHours())+':'+pad2(d.getMinutes());$('#monS',el).textContent=pad2(d.getSeconds());
+  function fit(){if(!el)return;const T=$('#monT',el),box=$('.mclk',el),land=innerWidth>innerHeight;T.style.fontSize='100px';
+    const w=box.clientWidth-(land?24:0),f=Math.min(100*w/Math.max(1,T.scrollWidth),innerHeight*(land?0.42:0.27));T.style.fontSize=Math.max(40,Math.floor(f))+'px'}
+  addEventListener('resize',()=>setTimeout(fit,120));
+  function clock(){if(!el)return;const d=new Date();$('#monH',el).textContent=pad2(d.getHours());$('#monM',el).textContent=pad2(d.getMinutes());$('#monS',el).textContent='·'+pad2(d.getSeconds());
     $('#monD',el).textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}).toLowerCase();
     const now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length;
     $('#monN',el).textContent=(now?'now › '+now:'')+(td?(now?'   ·   ':'')+td+' to do today':'');
@@ -1674,7 +1677,7 @@ const mon=(()=>{
   function paint(){if(!el)return;const L=$('#monL',el),d=nat.notifs();
     $('#monLive',el).textContent=!d.granted?'○ no signal access':'● live · '+feed.length+(feed.length===1?' signal':' signals');
     if(!d.granted){L.replaceChildren(grantBox('the monitor needs notification access'));return}
-    if(!feed.length){L.replaceChildren(h('div','mq','quiet channel · nothing needs you'));return}
+    if(!feed.length){L.replaceChildren(h('div','mempty','quiet channel · nothing needs you'));return}
     L.replaceChildren(...feed.slice(0,8).map(x=>{const r=h('button','mr'+(x.fresh?' new':''));r.type='button';
       const tm=h('time','',ago(x.when));tm.dataset.w=x.when;
       r.append(h('span','mtag','['+x.tag+']'),h('b','',x.title||x.app),tm,h('span','mtx',x.text||''));
@@ -1684,12 +1687,12 @@ const mon=(()=>{
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
-      +'<div class="mclk"><div id="monT"><span>--:--</span><i></i><small id="monS">--</small></div><div id="monD"></div><div id="monN"></div></div>'
+      +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div></div>'
       +'<div class="mlist" id="monL"></div><footer>tap a signal to open · hold to clear · hold the clock for settings · back to leave</footer></div>';
     document.body.append(el);
     $('#monX',el).addEventListener('click',close);
     press($('.mclk',el),null,()=>{close();setTimeout(monSheet,200)});
-    nat.keepOn(true);ingest(false);clock();paint();
+    nat.keepOn(true);ingest(false);clock();paint();fit();document.fonts&&document.fonts.ready.then(fit);
     t=setInterval(()=>{clock()},1000);
     shiftT=setInterval(()=>{if(el)$('.mwrap',el).style.transform=`translate(${(Math.random()*10-5)|0}px,${(Math.random()*10-5)|0}px)`},60000);
   }
