@@ -114,6 +114,11 @@ html.paper #gg{filter:none}
 #mon .mr.new{background:var(--acc);color:var(--bg);box-shadow:4px 4px 0 var(--sink)}
 #mon .mr.new .mtag,#mon .mr.new time,#mon .mr.new .mtx{color:var(--bg)}
 #mon .mr.gone{opacity:0;transform:translateX(30px);transition:.25s}
+#monC{color:var(--sdim);font-size:16px;margin-top:4px;min-height:1.2em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#monC b{font-weight:normal;color:var(--sink)}
+#mon .mr.meet{border-style:dashed}
+#mon .mr.meet.soon{background:var(--acc);color:var(--bg);border-style:solid;box-shadow:4px 4px 0 var(--sink)}
+#mon .mr.meet.soon .mtag,#mon .mr.meet.soon time,#mon .mr.meet.soon .mtx{color:var(--bg)}
 #mon .mempty{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--sdim);font-size:17px;padding:24px 0}
 #mon footer{font-size:12px;color:var(--sdim);padding-top:8px;opacity:.7}
 #mon.ping header{animation:mping .6s steps(2) 4}
@@ -1673,7 +1678,7 @@ const monDayOn=(c)=>!monHolidays()[c.ymd]&&MONHOURS.days[c.d];
 const monOpenNow=()=>{const cf=monCfg();if(cf.ooo)return false;if(cf.hours===false)return true;const c=monClock(),r=monDayOn(c);return!!r&&c.m>=r[0]&&c.m<r[1]};
 const monHolToday=()=>monHolidays()[monClock().ymd]||'';
 const monNext=()=>{const c0=monClock(),N=['sun','mon','tue','wed','thu','fri','sat'];for(let i=0;i<21;i++){const c=monClock(new Date(Date.now()+i*864e5)),r=monDayOn(c);if(r&&(i>0||c0.m<r[0]))return(i===0?'today':i===1?'tomorrow':i<7?N[c.d]:c.ymd.slice(5).replace('-','/'))+' '+monHM(r[0])+' cst'}return''};
-const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words,mac:c.mac!==false,sound:c.sound!==false,hours:c.hours!==false,ooo:c.ooo===true,quiet:c.quiet!==false,mute:Array.isArray(c.mute)?c.mute:[]}};
+const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words,mac:c.mac!==false,sound:c.sound!==false,hours:c.hours!==false,ooo:c.ooo===true,quiet:c.quiet!==false,leads:Array.isArray(c.leads)?c.leads:[5,1],mute:Array.isArray(c.mute)?c.mute:[]}};
 const monChan=n=>{const v=(n.conv||'').trim()||((/(^|\s)(#[\w-]+)/.exec(n.title||'')||[])[2]||'');return v.toLowerCase().replace(/^#?/,'#').replace(/^#$/,'')};
 const MONTAG={'com.Slack':'slack','com.google.android.gm':'mail','com.microsoft.office.outlook':'mail','com.google.android.calendar':'cal','com.glip.mobile':'ring'};
 const mon=(()=>{
@@ -1694,6 +1699,20 @@ const mon=(()=>{
   const mkey=(a,b)=>(String(a||'')+'|'+String(b||'')).toLowerCase().replace(/[^a-z0-9|]+/g,'').slice(0,80);
   const macMail=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/mail-signals.json'):null}catch(e){}if(!t)return[];
     try{return(JSON.parse(t)||[]).map(m=>({key:'gm:'+m.id,pkg:'com.google.android.gm',app:'Gmail',title:m.from||'',text:m.subject||'',sub:m.acct||MONMAIL[0],when:m.when||Date.now(),link:m.link||'',src:'mac'}))}catch(e){return[]}};
+  let calC=null,calAt=0;
+  const calEv=()=>{if(Date.now()-calAt>15000){calAt=Date.now();let t=null;try{t=G&&G.readDoc?G.readDoc('state/cal-signals.json'):store.get('monCalMock',null)}catch(e){}
+    try{calC=t?JSON.parse(t):null}catch(e){calC=null}}return(calC&&calC.events)||[]};
+  const hhmm=ms=>{const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+  const inMin=ms=>{const m=Math.round((ms-Date.now())/6e4);return m<=0?'now':m<60?'in '+m+'m':'in '+(m/60|0)+'h'+(m%60?' '+m%60+'m':'')};
+  let calGone=new Set(store.get('monCalGone',[])),calFired=new Set(store.get('monCalFired',[]));
+  const calCards=()=>{const n=Date.now();return calEv().filter(e=>!calGone.has(e.id)&&n>=e.start-15*6e4&&n<Math.min(e.end,e.start+15*6e4))};
+  function calNext(){const n=Date.now(),evs=calEv(),cur=evs.find(e=>n>=e.start&&n<e.end),nx=evs.find(e=>e.start>n);
+    const f=(lab,e,tail)=>{const w=h('span');w.append(lab+' › ',h('b','',e.title),' · '+tail);return w};
+    if(cur)return f('in',cur,'ends '+hhmm(cur.end)+(nx&&nx.start-n<36e5?'   ·   next '+hhmm(nx.start):''));
+    if(nx)return f('next',nx,hhmm(nx.start)+' · '+inMin(nx.start)+(nx.meet?' · meet':''));return null}
+  function calWarn(){const c=monCfg();if(c.ooo||!c.leads.length)return;const n=Date.now();let hit=null;
+    for(const e of calEv())for(const L of c.leads){const t=e.start-L*6e4,k=e.id+'|'+e.start+'|'+L;if(n>=t&&n<t+150000&&!calFired.has(k)){calFired.add(k);hit={e,L}}}
+    if(!hit)return;store.set('monCalFired',[...calFired].slice(-200));ping();toast((hit.e.meet?'meet':'cal')+' › '+hit.e.title+' · in '+hit.L+' min');if(el)paint()}
   const slSig=t=>String(t||'').replace(/^[^:]{1,40}:\s+/,'');
   const macSlack=()=>{let t=null;try{t=G&&G.readDoc?G.readDoc('state/slack-signals.json'):null}catch(e){}if(!t)return[];
     try{return(JSON.parse(t)||[]).map(m=>{const ti=String(m.title||''),ch=(/#[\w.-]+/.exec(ti)||[])[0]||'',bx=String(m.text||''),who=(/^([^:]{1,40}):\s+/.exec(bx)||[])[1]||'';
@@ -1701,6 +1720,7 @@ const mon=(()=>{
   function ingest(flash){const d=nat.notifs();if(!d.granted&&!G)return false;let fresh=0;
     for(const n of[...(d.granted?d.items||[]:[]),...macMail(),...macSlack()]){
       if(n.src!=='mac'&&monCfg().quiet&&MONTAG[n.pkg]&&(monCfg().apps[n.pkg]||'off')!=='off'&&G&&G.dismissNotif){const dk=n.key;setTimeout(()=>{try{G.dismissNotif(dk)}catch(e){}},1500)}
+      if(n.pkg==='com.google.android.calendar'&&calEv().some(e=>mkey('',e.title)===mkey('',n.title))){seen.add(n.key+'|'+n.when);continue}
       if(n.pkg==='com.google.android.gm'||n.pkg==='com.Slack'){const k=n.pkg==='com.Slack'?'s|'+mkey('',slSig(n.text)):mkey(n.title,n.text),dup=feed.find(x=>x.mk===k);if(dup&&n.link&&!dup.link){dup.link=n.link;save()}if(dup||seen.has('mk:'+k)){seen.add(n.key+'|'+n.when);continue}}const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when,sub:n.sub||'',conv:n.conv||''});skipped=skipped.slice(0,20);store.set('monSkip',skipped);try{G&&G.writeDoc&&G.writeDoc('state/monitor-skipped.json',JSON.stringify(skipped,null,1),false)}catch(e){}}continue}
       feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();const mk0=n.pkg==='com.Slack'?'s|'+mkey('',slSig(n.text)):n.pkg==='com.google.android.gm'?mkey(n.title,n.text):'';if(mk0)seen.add('mk:'+mk0);feed.unshift({id,mk:mk0,link:n.link||'',key:n.key,pkg:n.pkg,app:n.app,acct:(n.sub||'').includes('@')?n.sub.trim().toLowerCase():'',chan:n.pkg==='com.Slack'&&(n.group||/#/.test((n.conv||'')+(n.title||'')))?monChan(n):'',title:n.conv&&n.conv!==n.title?n.conv+' · '+n.title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
     feed=feed.slice(0,40);save();return fresh}
@@ -1712,7 +1732,9 @@ const mon=(()=>{
     $('#monD',el).textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}).toLowerCase();
     const now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length;
     $('#monN',el).textContent=(now?'now › '+now:'')+(td?(now?'   ·   ':'')+td+' to do today':'');
-    for(const r of el.querySelectorAll('.mr time'))r.textContent=ago(+r.dataset.w);
+    if(d.getSeconds()%15===0||!$('#monC',el).firstChild){const nx=calNext();$('#monC',el).replaceChildren(...(nx?[nx]:[]))}
+    for(const r of el.querySelectorAll('.mr time[data-s]'))r.textContent=inMin(+r.dataset.s);
+    for(const r of el.querySelectorAll('.mr time[data-w]'))r.textContent=ago(+r.dataset.w);
     const open=monOpenNow();if(open!==wasOpen){wasOpen=open;if(open&&feed.some(x=>x.held)){feed.forEach(x=>{if(x.held){x.held=false;x.fresh=true}});save();ping()}paint()}}
   let wasOpen=monOpenNow();
   function paint(){if(!el)return;const L=$('#monL',el),d=nat.notifs();
@@ -1721,16 +1743,22 @@ const mon=(()=>{
     const sk=$('#monSk',el);sk.textContent=skipped.length?'· '+skipped.length+' skipped':'';
     const sw=$('#monSw',el),oo=monCfg().ooo;sw.textContent=oo?'[○ ooo]':'[● online]';sw.classList.toggle('off',oo);el.classList.toggle('ooo',oo);
     if(!d.granted){L.replaceChildren(grantBox('the monitor needs notification access'));return}
+    const mc=monCfg().ooo?[]:calCards().map(e=>{const soon=e.start-Date.now()<=2*6e4;const r=h('button','mr meet'+(soon?' soon':''));r.type='button';
+      const tm=h('time','',inMin(e.start));tm.dataset.s=e.start;
+      r.append(h('span','mtag',e.meet?'[meet]':'[cal]'),h('b','',e.title),tm,h('span','mtx',hhmm(e.start)+'–'+hhmm(e.end)+(e.rsvp==='needsAction'?' · not answered':e.rsvp==='tentative'?' · maybe':'')+(e.meet?' · tap to join on the mac':e.where?' · '+e.where:'')));
+      press(r,()=>{go({tag:e.meet?'meet':'cal',title:e.title,text:'',link:e.meet||e.link,key:'cal:'+e.id})},()=>{r.classList.add('gone');setTimeout(()=>{calGone.add(e.id);store.set('monCalGone',[...calGone].slice(-100));paint()},250)});return r});
+    if(!vis.length&&mc.length){L.replaceChildren(...mc);return}
     if(!vis.length){L.replaceChildren(h('div','mempty',monOpenNow()?'quiet channel · nothing needs you':monCfg().ooo?'out of office · slack and mail wait until you switch back online':'off hours · slack and mail wait until '+monNext()));return}
-    L.replaceChildren(...vis.slice(0,8).map(x=>{const r=h('button','mr'+(x.fresh?' new':''));r.type='button';
+    L.replaceChildren(...mc,...vis.slice(0,Math.max(2,8-mc.length)).map(x=>{const r=h('button','mr'+(x.fresh?' new':''));r.type='button';
       const tm=h('time','',ago(x.when));tm.dataset.w=x.when;
       r.append(h('span','mtag','['+x.tag+']'),h('b','',x.title||x.app),tm,h('span','mtx',x.text||''));
       const drop=()=>{r.classList.add('gone');setTimeout(()=>{feed=feed.filter(y=>y.id!==x.id);save();paint()},250)};
       press(r,()=>{go(x);feed=feed.filter(y=>y.id!==x.id);save();paint()},()=>{if(!x.chan)return drop();nat.buzz();
         r.replaceChildren(...[['clear',drop],['mute '+x.chan,()=>{const cur=monCfg();if(!cur.mute.includes(x.chan))cur.mute.push(x.chan);store.set('monitor',cur);feed=feed.filter(y=>y.chan!==x.chan);save();toast(x.chan+' muted · tags still reach you');paint()}],['keep',paint]].map(([t,f])=>{const bt=h('button','mtag','['+t+']');bt.type='button';bt.addEventListener('click',ev=>{ev.stopPropagation();f()});return bt}))});
       if(x.fresh){x.fresh=false;setTimeout(()=>r.classList.remove('new'),2600)}return r}))}
-  function go(x){const mac=monCfg().mac&&(x.tag==='slack'||x.tag==='mail')&&G&&G.writeDoc;
+  function go(x){const mac=monCfg().mac&&(x.tag==='slack'||x.tag==='mail'||x.tag==='meet'||x.tag==='cal')&&G&&G.writeDoc;
     if(mac){try{G.writeDoc('state/mac-open.json',JSON.stringify({ts:Date.now(),tag:x.tag,title:x.title||'',text:x.text||'',acct:x.acct||'',link:x.link||''}),false);toast('→ opening on the mac');nat.buzz();return}catch(e){}}
+    if(String(x.key).startsWith('cal:')){toast('turn on taps open on the mac to join from here');return}
     if(String(x.key).startsWith('gm:')){toast('this one came from the mac · turn on taps open on the mac');return}
     nat.openNotif(x.key)}
   let boo=null;
@@ -1738,10 +1766,11 @@ const mon=(()=>{
   function onNotif(){const f=ingest(!!el);if(!el)return;if(f){ping();el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}paint()}
   setTimeout(()=>ingest(false),4000);
   setInterval(()=>{if(G&&G.readDoc)onNotif()},20000);
+  setInterval(()=>{calWarn();if(el&&new Date().getSeconds()<15)paint()},15000);
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monSk" aria-label="show skipped notifications"></button><button type="button" id="monSw" aria-label="switch between online and out of office">[● online]</button><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
-      +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div></div>'
+      +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div><div id="monC"></div></div>'
       +'<div class="mlist" id="monL"></div><footer>tap a signal to open it · hold to clear or mute · hold the clock for settings · back to leave</footer></div>';
     document.body.append(el);
     $('#monX',el).addEventListener('click',close);
@@ -1762,7 +1791,7 @@ const mon=(()=>{
 function monSheet(){
   openSheet('work monitor',b=>{
     const tgl=(t,on,f)=>{const bt=h('button','tg',t);bt.type='button';bt.setAttribute('aria-pressed',!!on);bt.addEventListener('click',()=>f(bt));return bt};
-    const go=h('div','row');go.append(tgl('work hours only · mon–thu 06:50–16:10, fri 06:50–11:10 cst',monCfg().hours,x=>{const cur=monCfg();cur.hours=!cur.hours;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.hours);toast(cur.hours?'slack and mail wait outside work hours':'slack and mail come through any time')}),tgl('ghost sound',monCfg().sound,x=>{const cur=monCfg();cur.sound=!cur.sound;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.sound);if(cur.sound)try{new Audio('snd/boo.ogg').play().catch(()=>{})}catch(e){}}),tgl('quiet the shade · ghost clears slack and mail from the phone once it has them',monCfg().quiet,x=>{const cur=monCfg();cur.quiet=!cur.quiet;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.quiet);toast(cur.quiet?'slack and mail only live in the monitor':'slack and mail stay in the shade too')}),tgl('taps open on the mac',monCfg().mac,x=>{const cur=monCfg();cur.mac=!cur.mac;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.mac);toast(cur.mac?'slack and mail open in firefox on the mac':'taps open on the phone')}),tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
+    const go=h('div','row');go.append(tgl('work hours only · mon–thu 06:50–16:10, fri 06:50–11:10 cst',monCfg().hours,x=>{const cur=monCfg();cur.hours=!cur.hours;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.hours);toast(cur.hours?'slack and mail wait outside work hours':'slack and mail come through any time')}),tgl('ghost sound',monCfg().sound,x=>{const cur=monCfg();cur.sound=!cur.sound;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.sound);if(cur.sound)try{new Audio('snd/boo.ogg').play().catch(()=>{})}catch(e){}}),tgl('meeting warnings · '+(monCfg().leads.length?monCfg().leads.join(' and ')+' min before':'off'),monCfg().leads.length>0,x=>{const cur=monCfg(),opts=[[5,1],[10,2],[2],[]],i=opts.findIndex(o=>o.join()===cur.leads.join());cur.leads=opts[(i+1)%opts.length];store.set('monitor',cur);x.setAttribute('aria-pressed',cur.leads.length>0);x.textContent='meeting warnings · '+(cur.leads.length?cur.leads.join(' and ')+' min before':'off')}),tgl('quiet the shade · ghost clears slack and mail from the phone once it has them',monCfg().quiet,x=>{const cur=monCfg();cur.quiet=!cur.quiet;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.quiet);toast(cur.quiet?'slack and mail only live in the monitor':'slack and mail stay in the shade too')}),tgl('taps open on the mac',monCfg().mac,x=>{const cur=monCfg();cur.mac=!cur.mac;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.mac);toast(cur.mac?'slack and mail open in firefox on the mac':'taps open on the phone')}),tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
     b.append(h('div','sec','// apps · tap to cycle  off › all › mentions'));
     const c=monCfg(),list=h('div','row');
     const pk=new Map(Object.keys(c.apps).map(p=>[p,MONTAG[p]||p]));
