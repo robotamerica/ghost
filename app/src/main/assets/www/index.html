@@ -1691,7 +1691,7 @@ const mon=(()=>{
   const ago=w=>{const s=(Date.now()-w)/1e3;return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
   const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400))};
   function ingest(flash){const d=nat.notifs();if(!d.granted)return false;let fresh=0;
-    for(const n of d.items||[]){const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when});skipped=skipped.slice(0,20);store.set('monSkip',skipped)}continue}
+    for(const n of d.items||[]){const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when,sub:n.sub||'',conv:n.conv||''});skipped=skipped.slice(0,20);store.set('monSkip',skipped);try{G&&G.writeDoc&&G.writeDoc('state/monitor-skipped.json',JSON.stringify(skipped,null,1),false)}catch(e){}}continue}
       feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();feed.unshift({id,key:n.key,pkg:n.pkg,app:n.app,acct:(n.sub||'').includes('@')?n.sub.trim().toLowerCase():'',chan:n.pkg==='com.Slack'&&(n.group||/#/.test((n.conv||'')+(n.title||'')))?monChan(n):'',title:n.conv&&n.conv!==n.title?n.conv+' · '+n.title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
     feed=feed.slice(0,40);save();return fresh}
   const pad2=n=>String(n).padStart(2,'0');
