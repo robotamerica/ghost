@@ -96,6 +96,7 @@ html.paper #gg{filter:none}
 #mon header button{background:none;border:0;color:var(--acc);font:inherit;font-size:16px;padding:0}
 #monLive{color:var(--acc)}
 #monSw.off{color:var(--sdim)}
+#monSk{color:var(--sdim)}
 #mon.ooo #monT{opacity:.3}
 #mon.ooo .mclk::after{content:'ooo · out of office';display:block;color:var(--acc);font-size:26px;margin-top:12px;letter-spacing:.04em}
 #mon .mclk{padding:18px 0 14px;border-bottom:1px dashed var(--sdim);min-width:0}
@@ -1660,7 +1661,8 @@ $('#pick').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
 
 const MONMAIL='kevin.exactus@gmail.com';
 const MONDEF={apps:{'com.Slack':'mention','com.google.android.gm':'all','com.microsoft.office.outlook':'all','com.google.android.calendar':'all','com.glip.mobile':'all'},words:['@kevin rowe','kevin rowe']};
-const MONHOURS={tz:'America/New_York',days:{1:[7,16],2:[7,16],3:[7,16],4:[7,16],5:[7,11]}};
+const MONHOURS={tz:'America/Mexico_City',days:{1:[410,970],2:[410,970],3:[410,970],4:[410,970],5:[410,670]}};
+const monHM=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
 const monClock=(at)=>{const t=at||new Date();try{const p={};for(const x of new Intl.DateTimeFormat('en-US',{timeZone:MONHOURS.tz,weekday:'short',year:'numeric',month:'2-digit',day:'2-digit',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(t))p[x.type]=x.value;
   return{d:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].indexOf(p.weekday),m:(+p.hour)*60+(+p.minute),ymd:p.year+'-'+p.month+'-'+p.day}}catch(e){return{d:t.getDay(),m:t.getHours()*60+t.getMinutes(),ymd:t.toISOString().slice(0,10)}}};
 let monHol={},monHolAt=0;
@@ -1668,16 +1670,18 @@ const monHolidays=()=>{if(Date.now()-monHolAt>6e5){monHolAt=Date.now();try{const
   for(const l of String(t||'').split('\n')){const m=l.match(/^\s*(\d{4}-\d\d-\d\d)(?:\s*(?:\.\.|to)\s*(\d{4}-\d\d-\d\d))?\s*(.*)$/);if(!m)continue;
     const a=new Date(m[1]+'T12:00:00Z'),b=new Date((m[2]||m[1])+'T12:00:00Z');for(let d=a;d<=b;d=new Date(+d+864e5))monHol[d.toISOString().slice(0,10)]=m[3].trim()||'holiday'}}catch(e){}}return monHol};
 const monDayOn=(c)=>!monHolidays()[c.ymd]&&MONHOURS.days[c.d];
-const monOpenNow=()=>{const cf=monCfg();if(cf.ooo)return false;if(cf.hours===false)return true;const c=monClock(),r=monDayOn(c);return!!r&&c.m>=r[0]*60&&c.m<r[1]*60};
+const monOpenNow=()=>{const cf=monCfg();if(cf.ooo)return false;if(cf.hours===false)return true;const c=monClock(),r=monDayOn(c);return!!r&&c.m>=r[0]&&c.m<r[1]};
 const monHolToday=()=>monHolidays()[monClock().ymd]||'';
-const monNext=()=>{const c0=monClock(),N=['sun','mon','tue','wed','thu','fri','sat'];for(let i=0;i<21;i++){const c=monClock(new Date(Date.now()+i*864e5)),r=monDayOn(c);if(r&&(i>0||c0.m<r[0]*60))return(i===0?'today':i===1?'tomorrow':i<7?N[c.d]:c.ymd.slice(5).replace('-','/'))+' '+String(r[0]).padStart(2,'0')+':00 et'}return''};
+const monNext=()=>{const c0=monClock(),N=['sun','mon','tue','wed','thu','fri','sat'];for(let i=0;i<21;i++){const c=monClock(new Date(Date.now()+i*864e5)),r=monDayOn(c);if(r&&(i>0||c0.m<r[0]))return(i===0?'today':i===1?'tomorrow':i<7?N[c.d]:c.ymd.slice(5).replace('-','/'))+' '+monHM(r[0])+' cst'}return''};
 const monCfg=()=>{const c=store.get('monitor',null)||{};return{apps:{...MONDEF.apps,...(c.apps||{})},words:Array.isArray(c.words)?c.words:MONDEF.words,mac:c.mac!==false,sound:c.sound!==false,hours:c.hours!==false,ooo:c.ooo===true}};
 const MONTAG={'com.Slack':'slack','com.google.android.gm':'mail','com.microsoft.office.outlook':'mail','com.google.android.calendar':'cal','com.glip.mobile':'ring'};
 const mon=(()=>{
-  let el=null,t=0,shiftT=0,feed=store.get('monLog',[]),seen=new Set(store.get('monSeen',[]));
+  let el=null,t=0,shiftT=0,feed=store.get('monLog',[]),seen=new Set(store.get('monSeen',[])),skipped=store.get('monSkip',[]);
   const tag=n=>MONTAG[n.pkg]||(n.app||n.pkg||'app').toLowerCase().slice(0,6);
-  const pass=n=>{const c=monCfg(),mode=c.apps[n.pkg];if(!mode||mode==='off'||n.ongoing)return false;
-    if(n.pkg==='com.google.android.gm'&&n.sub&&n.sub.includes('@')&&!n.sub.toLowerCase().includes(MONMAIL))return false;if(mode==='all')return true;
+  let why='';
+  const pass=n=>{const c=monCfg(),mode=c.apps[n.pkg];why='';if(n.ongoing)return false;if(!mode||mode==='off'){why='app off';return false}
+    if(n.pkg==='com.google.android.gm'&&n.sub&&n.sub.includes('@')&&!n.sub.toLowerCase().includes(MONMAIL)){why='other account';return false}
+    why='no tag';if(mode==='all')return true;
     const t=(n.title||'')+' '+(n.text||''),low=t.toLowerCase();
     const room=/(^|\s)#[\w-]/.test(n.title||'')||/ in #/.test(n.title||'');
     if(c.words.some(w=>w&&low.includes(String(w).toLowerCase())))return true;
@@ -1685,7 +1689,7 @@ const mon=(()=>{
   const ago=w=>{const s=(Date.now()-w)/1e3;return s<60?'now':s<3600?(s/60|0)+'m':s<86400?(s/3600|0)+'h':(s/86400|0)+'d'};
   const save=()=>{store.set('monLog',feed.slice(0,40));store.set('monSeen',[...seen].slice(-400))};
   function ingest(flash){const d=nat.notifs();if(!d.granted)return false;let fresh=0;
-    for(const n of d.items||[]){const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n))continue;
+    for(const n of d.items||[]){const id=n.key+'|'+n.when;if(seen.has(id))continue;seen.add(id);if(!pass(n)){if(why&&(n.pkg==='com.Slack'||MONTAG[n.pkg])){skipped.unshift({app:tag(n),title:n.title||'',text:n.text||'',why,when:n.when});skipped=skipped.slice(0,20);store.set('monSkip',skipped)}continue}
       feed=feed.filter(x=>x.key!==n.key);const tg=tag(n),held=(tg==='slack'||tg==='mail')&&!monOpenNow();feed.unshift({id,key:n.key,pkg:n.pkg,app:n.app,title:n.title,text:n.text,when:n.when,tag:tg,held,fresh:flash&&!held});if(!held)fresh++}
     feed=feed.slice(0,40);save();return fresh}
   const pad2=n=>String(n).padStart(2,'0');
@@ -1702,6 +1706,7 @@ const mon=(()=>{
   function paint(){if(!el)return;const L=$('#monL',el),d=nat.notifs();
     const vis=feed.filter(x=>!x.held),wait=feed.length-vis.length;
     $('#monLive',el).textContent=!d.granted?'○ no signal access':monOpenNow()?'● live · '+vis.length+(vis.length===1?' signal':' signals'):monCfg().ooo?'○ ooo'+(wait?' · '+wait+' waiting':''):'○ '+(monHolToday()||'off hours')+(wait?' · '+wait+' waiting':'')+' · back '+monNext();
+    const sk=$('#monSk',el);sk.textContent=skipped.length?'· '+skipped.length+' skipped':'';
     const sw=$('#monSw',el),oo=monCfg().ooo;sw.textContent=oo?'[○ ooo]':'[● online]';sw.classList.toggle('off',oo);el.classList.toggle('ooo',oo);
     if(!d.granted){L.replaceChildren(grantBox('the monitor needs notification access'));return}
     if(!vis.length){L.replaceChildren(h('div','mempty',monOpenNow()?'quiet channel · nothing needs you':monCfg().ooo?'out of office · slack and mail wait until you switch back online':'off hours · slack and mail wait until '+monNext()));return}
@@ -1718,11 +1723,15 @@ const mon=(()=>{
   function onNotif(){if(!el)return;if(ingest(true)){ping();el.classList.remove('ping');void el.offsetWidth;el.classList.add('ping')}paint()}
   function open(){if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
-    el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monSw" aria-label="switch between online and out of office">[● online]</button><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
+    el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monSk" aria-label="show skipped notifications"></button><button type="button" id="monSw" aria-label="switch between online and out of office">[● online]</button><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
       +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div></div>'
       +'<div class="mlist" id="monL"></div><footer>tap a signal to open it · hold to clear · hold the clock for settings · back to leave</footer></div>';
     document.body.append(el);
     $('#monX',el).addEventListener('click',close);
+    $('#monSk',el).addEventListener('click',()=>{const L=$('#monL',el);if(!skipped.length)return;
+      L.replaceChildren(h('div','mempty','skipped · tap a row to go back'),...skipped.map(x=>{const r=h('button','mr');r.type='button';const tm=h('time','',ago(x.when));tm.dataset.w=x.when;
+        r.append(h('span','mtag','['+x.app+' · '+x.why+']'),h('b','',x.title),tm,h('span','mtx',x.text));r.addEventListener('click',paint);return r}),
+        (()=>{const c=h('button','mr','clear the skipped list');c.type='button';c.addEventListener('click',()=>{skipped=[];store.set('monSkip',[]);paint()});return c})())});
     $('#monSw',el).addEventListener('click',()=>{const cur=monCfg();cur.ooo=!cur.ooo;store.set('monitor',cur);nat.buzz();toast(cur.ooo?'out of office · signals wait':'back online');clock();paint()});
     press($('.mclk',el),null,()=>{close();setTimeout(monSheet,200)});
     nat.keepOn(true);ingest(false);clock();paint();fit();document.fonts&&document.fonts.ready.then(fit);
@@ -1736,7 +1745,7 @@ const mon=(()=>{
 function monSheet(){
   openSheet('work monitor',b=>{
     const tgl=(t,on,f)=>{const bt=h('button','tg',t);bt.type='button';bt.setAttribute('aria-pressed',!!on);bt.addEventListener('click',()=>f(bt));return bt};
-    const go=h('div','row');go.append(tgl('work hours only · mon–thu 7–16, fri 7–11 et',monCfg().hours,x=>{const cur=monCfg();cur.hours=!cur.hours;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.hours);toast(cur.hours?'slack and mail wait outside work hours':'slack and mail come through any time')}),tgl('ghost sound',monCfg().sound,x=>{const cur=monCfg();cur.sound=!cur.sound;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.sound);if(cur.sound)try{new Audio('snd/boo.ogg').play().catch(()=>{})}catch(e){}}),tgl('taps open on the mac',monCfg().mac,x=>{const cur=monCfg();cur.mac=!cur.mac;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.mac);toast(cur.mac?'slack and mail open in firefox on the mac':'taps open on the phone')}),tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
+    const go=h('div','row');go.append(tgl('work hours only · mon–thu 06:50–16:10, fri 06:50–11:10 cst',monCfg().hours,x=>{const cur=monCfg();cur.hours=!cur.hours;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.hours);toast(cur.hours?'slack and mail wait outside work hours':'slack and mail come through any time')}),tgl('ghost sound',monCfg().sound,x=>{const cur=monCfg();cur.sound=!cur.sound;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.sound);if(cur.sound)try{new Audio('snd/boo.ogg').play().catch(()=>{})}catch(e){}}),tgl('taps open on the mac',monCfg().mac,x=>{const cur=monCfg();cur.mac=!cur.mac;store.set('monitor',cur);x.setAttribute('aria-pressed',cur.mac);toast(cur.mac?'slack and mail open in firefox on the mac':'taps open on the phone')}),tgl('open the monitor',false,()=>{closeSheet();setTimeout(mon.open,250)}),tgl('clear the feed',false,bt=>{mon.clear();toast('feed cleared')}));b.append(go);
     b.append(h('div','sec','// apps · tap to cycle  off › all › mentions'));
     const c=monCfg(),list=h('div','row');
     const pk=new Map(Object.keys(c.apps).map(p=>[p,MONTAG[p]||p]));
