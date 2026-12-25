@@ -88,6 +88,23 @@ body.edit .mod{outline:1px dashed var(--acc);outline-offset:2px;animation:wob .8
 #ggb{position:fixed;z-index:46;max-width:64vw;background:var(--bg);color:var(--sink);border:2px solid var(--sink);box-shadow:4px 4px 0 var(--acc);padding:6px 10px;font-size:16px;line-height:1.3;opacity:0;pointer-events:none;transition:opacity .25s;text-transform:lowercase}
 #ggb.on{opacity:1}
 html.paper #gg{filter:none}
+html.ghosty[data-outfit=boo][data-theme]{--bg:#1d1a2b;--scr:#2e2943;--plate:#2e2943;--sink:#f6ecd9;--sdim:#9088ab;--edge:#9088ab;--acc:#f2b880;--led:#f2b880;--pin:#f6ecd9}
+html.ghosty[data-outfit=mochi][data-theme]{--bg:#fbeae6;--scr:#f4d3d0;--plate:#f4d3d0;--sink:#4c2f3f;--sdim:#a4808c;--edge:#a4808c;--acc:#d9667f;--led:#d9667f;--pin:#4c2f3f}
+html.ghosty[data-outfit=nopal][data-theme]{--bg:#1c2a20;--scr:#2c4031;--plate:#2c4031;--sink:#f0f0d0;--sdim:#8ca487;--edge:#8ca487;--acc:#ee7fa0;--led:#ee7fa0;--pin:#f0f0d0}
+html.ghosty[data-outfit=mezcal][data-theme]{--bg:#2a1b14;--scr:#432c20;--plate:#432c20;--sink:#fbe8c8;--sdim:#b08e6c;--edge:#b08e6c;--acc:#e89a4a;--led:#e89a4a;--pin:#fbe8c8}
+html.ghosty[data-outfit=luna][data-theme]{--bg:#101b30;--scr:#1e2e4c;--plate:#1e2e4c;--sink:#e6efff;--sdim:#7f93b8;--edge:#7f93b8;--acc:#8fb4ff;--led:#8fb4ff;--pin:#e6efff}
+html.ghosty body{background:var(--bg);color:var(--sink)}
+html.ghosty body::after,html.ghosty #rain,html.ghosty #rack,html.ghosty .top,html.ghosty .dock{display:none!important}
+html.ghosty #gg,html.ghosty #gg .bob{width:160px;height:130px}
+html.ghosty #gg svg{width:160px;height:130px}
+html.ghosty #gg{z-index:5}
+html.ghosty #ggb{border-radius:18px;font-size:18px;padding:10px 16px}
+html.ghosty .menu{border-radius:20px;max-height:82vh;overflow:auto}
+html.ghosty[data-outfit=km][data-theme]{--bg:#f5f2e8;--scr:#e3dece;--plate:#e3dece;--sink:#222222;--sdim:#85826f;--edge:#85826f;--acc:#5c7a68;--led:#5c7a68;--pin:#222222}
+html.ghosty[data-outfit=km] #gg,html.ghosty[data-outfit=km] #gg .bob,html.ghosty[data-outfit=km] #gg svg{width:156px;height:168px}
+html.ghosty[data-outfit=km] #gg{filter:none}
+#gghint{display:none}
+html.ghosty #gghint{display:block;position:fixed;left:0;right:0;bottom:calc(var(--sab,0px) + 28px);text-align:center;color:var(--sdim);font-size:16px;pointer-events:none}
 #mon{position:fixed;inset:0;z-index:70;background:var(--bg);color:var(--sink);display:flex;overflow:hidden;text-transform:lowercase}
 #mon .mwrap{flex:1;display:flex;flex-direction:column;min-height:0;padding:calc(var(--sat,0px) + 14px) 18px calc(var(--sab,0px) + 10px);transition:transform 2s}
 #mon header{display:flex;gap:1.5ch;align-items:center;font-size:14px;color:var(--sdim);border-bottom:2px solid var(--sink);padding:2px 0 6px}
@@ -630,7 +647,7 @@ const DEFAULT_KEYS=[
   {k:'cli',c:'c4',a:'pkg:com.termux'},{k:'web',c:'c5',a:'pkg:org.mozilla.firefox'},{k:'ai',c:'c1',a:'pkg:com.anthropic.claude'},{k:'mail',c:'c2',a:'pkg:com.google.android.gm'},
   {k:'auth',c:'c7',a:'pkg:com.google.android.apps.authenticator2'},{k:'map',c:'c3',a:'pkg:com.google.android.apps.maps'},{k:'git',c:'c6',a:'url:https://github.com/robotamerica'},{k:'cam',c:'c5',a:'pkg:com.google.android.GoogleCamera'}
 ];
-const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings'],['monitor','work monitor']];
+const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings'],['monitor','work monitor'],['ghosty','ghosty mode']];
 const S={wifi:'android.settings.panel.action.INTERNET_CONNECTIVITY',bt:'android.settings.BLUETOOTH_SETTINGS',vol:'android.settings.panel.action.VOLUME',home:'android.settings.HOME_SETTINGS',notif:'android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS',power:'android.intent.action.POWER_USAGE_SUMMARY',storage:'android.settings.INTERNAL_STORAGE_SETTINGS',apps:'android.settings.APPLICATION_SETTINGS',about:'android.settings.DEVICE_INFO_SETTINGS',display:'android.settings.DISPLAY_SETTINGS'};
 
 const MOCK={
@@ -750,6 +767,7 @@ function run(a){
     case'apps':return drawer.open();
     case'tty':return tty.open();
     case'monitor':return mon.open();
+    case'ghosty':return setGhosty(!ghosty);
     case'notify':return nat.shade()||toast('shade blocked here');
     case'rack':return rackSheet();
     case'theme':return setTheme(THEMES[(THEMES.indexOf(theme)+1)%THEMES.length]);
@@ -1379,6 +1397,13 @@ function switchMode(m){if(m===mode){toast('already in '+(m==='hw'?'hardware':m==
 }
 function lockArt(){const D=devicePixelRatio||1,W=Math.round(Math.min(screen.width,screen.height)*D),H=Math.round(Math.max(screen.width,screen.height)*D),c=document.createElement('canvas');c.width=W;c.height=H;
   const x=c.getContext('2d'),bg=cssv('--bg'),ink=cssv('--sink'),dim=cssv('--sdim'),acc=cssv('--acc'),p=Math.max(4,Math.round(W/80)),gx=Math.round(W/2-8*p),gy=Math.round(H*.6),f=Math.round(W/400)*16;
+  if(ghosty){const q=Math.max(6,Math.round(W/34)),X=Math.round(W/2-8*q),Y=Math.round(H*.46),F=Math.round(W/300)*16;
+    x.fillStyle=bg;x.fillRect(0,0,W,H);x.fillStyle=dim;for(let i=0;i<46;i++){const z=i%7?q/4:q/2;x.fillRect((i*389+97)%W,(i*617+53)%H,z,z)}
+    if(store.get('outfit','km')==='km'){const m=Math.floor(W/44),mx=Math.round(W/2-13*m),my=Y-4*m;MEART.forEach((r,j)=>[...r].forEach((c,i)=>{if(c!=='.'){x.fillStyle='#'+MEPAL[c];x.fillRect(mx+i*m,my+j*m,m,m)}}))}else{drawGhost(x,X,Y,q,0,acc,bg,false);x.fillStyle=bg;for(const e of[4,10]){x.fillRect(X+e*q,Y+4*q,2*q,2*q)}
+    x.fillStyle=ink;for(const e of[4,10])x.fillRect(X+e*q,Y+4*q,q*.7,q*.7);x.fillRect(X+7*q,Y+7*q,2*q,q*.6);
+    x.globalAlpha=.35;for(const e of[2.5,11.5])x.fillRect(X+e*q,Y+6.4*q,2*q,q);x.globalAlpha=1;}
+    x.textAlign='center';x.textBaseline='top';x.font=F+'px "ghost unifont",monospace';x.fillStyle=ink;x.fillText('boo.',W/2,Y+(store.get('outfit','km')==='km'?20:17)*q);
+    x.font=Math.round(F*.6)+'px "ghost unifont",monospace';x.fillStyle=dim;x.fillText('it is your day',W/2,Y+(store.get('outfit','km')==='km'?20:17)*q+F*1.4);return c}
   x.fillStyle=bg;x.fillRect(0,0,W,H);drawGhost(x,gx,gy,p,0,acc,bg,false);
   x.fillStyle=acc;for(const e of[5,9])x.fillRect(gx+e*p,gy+4*p,2*p,2*p);x.fillStyle=bg;for(const e of[5,9])x.fillRect(gx+e*p,gy+5*p,2*p,p);
   x.font=f+'px "ghost unifont",monospace';x.textAlign='center';x.textBaseline='top';const m=CONFIG.mantras[new Date().getDate()%CONFIG.mantras.length];
@@ -1402,7 +1427,7 @@ function rackSheet(){
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('ghost sounds',fx.snd===undefined?TAB:fx.snd,bt=>{fx.snd=!(fx.snd===undefined?TAB:fx.snd);bt.setAttribute('aria-pressed',fx.snd);applyFx();snd('boo')}),tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
-    hr.append(tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
+    hr.append(tgl('ghosty mode',ghosty,()=>setGhosty(!ghosty)),tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
       tgl('shell glitches',fx.shell,bt=>{fx.shell=!fx.shell;bt.setAttribute('aria-pressed',fx.shell);applyFx()}),
       tgl('haunted house',!fullLayout().find(x=>x.id==='haunt').off,bt=>{const l=fullLayout(),x=l.find(x=>x.id==='haunt');x.off=!x.off;bt.setAttribute('aria-pressed',!x.off);saveLayout(l)}));
     b.append(hr);
@@ -1840,7 +1865,7 @@ function syncWall(){try{const rd=new Set(store.get('feedRead',[]));nat.setWall(J
   todo:store.get('todo',[]).filter(x=>!x.d).slice(0,3).map(x=>x.t),feeds:store.get('feedItems',[]).filter(i=>!rd.has(i.l)).slice(0,3).map(i=>i.t),jot:(store.get('jots',[]).slice(-1)[0]||{}).t||''}))}catch(e){}}
 for(const ev of['theme','now','todo','jot','resume'])on(ev,syncWall);
 on('resume',()=>{if(store.get('lastBackup','')!==ymd())backup(true)});
-const SYNCK=['focusEnd','theme','mode'];
+const SYNCK=['focusEnd','theme','mode','ghosty'];
 let syncing=false;
 const sstamp=store.get('syncTs',{});
 const rawSet=store.set;
@@ -1851,7 +1876,7 @@ let pushT=0;
 function syncPush(){clearTimeout(pushT);pushT=setTimeout(()=>{if(!G||!G.writeDoc)return;
   const st=(k,v)=>({v,ts:sstamp[k]||0});
   const o={from:ME,focus:st('focusEnd',focusEnd||0),
-    theme:st('theme',canonTheme(theme)),mode:st('mode',mode==='paper'?'paper':'text'),feedRead:{v:store.get('feedRead',[]).slice(-800)}};
+    ghosty:st('ghosty',!!store.get('ghosty',false)),theme:st('theme',canonTheme(theme)),mode:st('mode',mode==='paper'?'paper':'text'),feedRead:{v:store.get('feedRead',[]).slice(-800)}};
   try{G.writeDoc('state/'+ME+'.json',JSON.stringify(o),false)}catch(e){}},800)}
 function macJots(){if(!G||!G.readDoc)return[];const d=new Date(),out=[];
   for(const k in JOTS){if(k===ME)continue;let t=null;try{t=G.readDoc('jots/'+ymd()+JOTS[k])}catch(e){}if(!t)continue;
@@ -1863,6 +1888,7 @@ function syncPull(force){if(!store.get('followMac',true)||!G||!G.readDoc)return;
   if(!r)return;syncing=true;
   try{
     const newer=(f,k)=>r[f]&&(r[f].ts||0)>(sstamp[k]||0)&&(sstamp[k]=r[f].ts,true);
+    if(newer('ghosty','ghosty'))setGhosty(!!r.ghosty.v);
     if(newer('focus','focusEnd')){focusEnd=+r.focus.v||0;store.set('focusEnd',focusEnd);emit('tick')}
     if(newer('theme','theme')){const t=phoneTheme(r.theme.v);if(THEMES.includes(t)&&t!==theme)setTheme(t,true)}
     if(newer('mode','mode')){if(r.mode.v==='paper'&&mode!=='paper')applyMode('paper');else if(r.mode.v==='text'&&mode==='paper')applyMode('plain')}
@@ -2001,9 +2027,9 @@ const GG={el:null,b:null,taps:[],x:0,y:0,busy:false};
 const GGSAY=["tend, don't optimize.","boring is the goal.","one thing at a time.","the plot does not scale.","maintenance is care.","what is enough?","rest is also work.","i haunt the dotfiles.","close a tab. any tab.","write it down before it floats off.","save early, haunt often.","ghost found in shell. keeping it.","the net is vast. the plot is small.","boo. (softly)"];
 function ggSay(t,ms){const b=GG.b;if(!b)return;b.textContent=t;const r=GG.el.getBoundingClientRect(),w=Math.min(innerWidth*0.64,b.offsetWidth||200);
   let x=r.left+r.width/2-w/2;x=Math.max(10,Math.min(innerWidth-w-10,x));b.style.left=x+'px';b.style.top=Math.max(10,r.top-b.offsetHeight-12)+'px';b.classList.add('on');clearTimeout(GG.st);GG.st=setTimeout(()=>b.classList.remove('on'),ms||2600)}
-function ggPlace(x,y,save){GG.x=Math.max(4,Math.min(innerWidth-52,x));GG.y=Math.max(30,Math.min(innerHeight-60,y));GG.el.style.transform=`translate(${GG.x}px,${GG.y}px)`;if(save)store.set('ggPos',{x:GG.x,y:GG.y})}
+function ggPlace(x,y,save){const gw=GG.el.offsetWidth||48,gh=GG.el.offsetHeight||39;GG.x=Math.max(4,Math.min(innerWidth-gw-4,x));GG.y=Math.max(30,Math.min(innerHeight-gh-21,y));GG.el.style.transform=`translate(${GG.x}px,${GG.y}px)`;if(save&&!ghosty)store.set('ggPos',{x:GG.x,y:GG.y})}
 function ggEyes(kind){const e=GG.el&&GG.el.querySelector('.eyesg');if(!e)return;e.innerHTML=kind==='mad'?'<rect x="5" y="5" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/><rect x="4" y="3" width="1" height="1"/><rect x="5" y="4" width="2" height="1"/><rect x="11" y="3" width="1" height="1"/><rect x="9" y="4" width="2" height="1"/>':kind==='happy'?'<rect x="5" y="5" width="2" height="1"/><rect x="9" y="5" width="2" height="1"/><rect x="6" y="8" width="4" height="1"/>':'<rect class="ey" x="5" y="4" width="2" height="2"/><rect class="ey" x="9" y="4" width="2" height="2"/>'}
-function ggLine(){const n=new Date().getHours(),now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length,r=Math.random();
+function ggLine(){if(ghosty)return BOOSAY[Math.floor(Math.random()*BOOSAY.length)];const n=new Date().getHours(),now=store.get('now',''),td=store.get('todo',[]).filter(x=>!x.d).length,r=Math.random();
   if(now&&r<0.2)return'now › '+now;if(td&&r<0.35)return td+(td===1?' thing':' things')+' left today. one at a time.';
   if(r<0.5)return n<6?"it's late. the house creaks.":n<11?'morning. coffee first.':n<18?'midday haunt in progress.':'the lamps are on.';
   let t;do t=GGSAY[Math.floor(Math.random()*GGSAY.length)];while(t===GG.last&&GGSAY.length>1);return GG.last=t}
@@ -2012,14 +2038,24 @@ function ggTantrum(){GG.busy=true;setTimeout(()=>snd('dive'),1400);ggEyes('happy
   setTimeout(()=>{GG.b.classList.remove('on');GG.el.classList.add('drag');const pts=[];for(let i=0;i<6;i++)pts.push({transform:`translate(${(Math.random()*(innerWidth-52)).toFixed(0)}px,${(60+Math.random()*(innerHeight-160)).toFixed(0)}px) rotate(${(Math.random()*40-20).toFixed(0)}deg)`});
     const a=GG.el.animate([{transform:`translate(${GG.x}px,${GG.y}px)`},...pts,{transform:`translate(${GG.x}px,${GG.y}px)`}],{duration:1900,easing:'ease-in-out'});
     a.onfinish=()=>{GG.el.classList.remove('drag');ggEyes();ggSay('…ok. i’m fine.',1800);GG.busy=false}},3000)}
-function ggMenu(){openMenu('ghost',[['work monitor',()=>run('monitor')],['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
+const MEART=["........xkkkkkkkkx........", ".......xkkkkkkkkkkx.......", "......xkkkkkkkkkkkkx......", "......xkkkkkkkkkkkkx......", "...xxxxrrrrrrrrrrrrxxxx...", "..xkkkkkkkkkkkkkkkkkkkkx..", "...xkkkkkkkkkkkkkkkkkkx...", "....xxxwggggwwggggwxxx....", ".....xwggewggggewggwx.....", ".....xwwgewgwwgewgwwx.....", ".....xwwggggwwggggwwx.....", ".....xwccwwwwwwwwccwx.....", ".....xwwwwwweewwwwwwx.....", ".....xwwwwwwwwwwwwwwx.....", "....xxsssoswwwwsosssxx....", "...xwwwwwowwwwwwowwwwwx...", "...xfffssossssssosssssx...", "...xfyfwpppwwwwwbwwwwwx...", "...xfffspypooooooossxx....", "....xxwlpppooooboowwx.....", ".....xsslolooooooossx.....", ".....xwwoloooooooowwx.....", ".....xssoooooooooossx.....", ".....xwwoooooooooowwx.....", ".....xwwoooooooooowwx.....", ".....xwwwwxooooxwwwwx.....", "......xwwx.xoox.xwwx......", ".......xx...xx...xx......."],MEPAL={"x": "222222", "k": "1b1b1d", "r": "b5654a", "w": "fffdf6", "g": "5a4a3a", "e": "222222", "c": "f0a9a0", "s": "2b2b2e", "o": "2e3f5c", "b": "e5c07b", "f": "ffffff", "p": "ee7fa0", "y": "e89a4a", "l": "5c7a68"};
+const meSvg=()=>`<div class="bob"><svg viewBox="0 0 26 28" shape-rendering="crispEdges">${MEART.map((r,y)=>[...r].map((c,x)=>c==='.'?'':`<rect x="${x}" y="${y}" width="1" height="1" fill="#${MEPAL[c]}"/>`).join('')).join('')}</svg></div>`;
+const OUTFITS=['km','boo','mochi','nopal','mezcal','luna'];
+const BOOSAY=['boo. it is your day.','shall we do nothing together?','put on a song?','go look at a cloud.','the list can wait.','mezcal o café?','you found me!','walk the dog with me.','one tiny poem, maybe.','i saved you the good chair.','cumbia? cumbia.'];
+let ghosty=!!store.get('ghosty',false);
+function paintGhosty(){const r=document.documentElement;r.classList.toggle('ghosty',ghosty);r.dataset.outfit=store.get('outfit','km');if(!document.getElementById('gghint')){const d=h('div','','tap to chat · hold for everything');d.id='gghint';document.body.append(d)}}
+function setGhosty(v){if(!!v===ghosty)return;ghosty=!!v;store.set('ghosty',ghosty);paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();if(ghosty){snd('boo');setTimeout(()=>ggSay('weekend shape. hold me for everything.',3600),300)}else{toast('back to work');rainLoop()}}
+function outfit(){const n=OUTFITS[(OUTFITS.indexOf(store.get('outfit','km'))+1)%OUTFITS.length];store.set('outfit',n);paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();ggSay('now wearing: '+n,2200)}
+function ggMenu(){if(GG.b)GG.b.classList.remove('on');if(ghosty){const skip=['theme','ghosty'];return openMenu('boo · what shall we do?',BUILTINS.filter(x=>!skip.includes(x[0])).map(([a,t])=>[t,()=>run(a)]).concat(store.get('keys',DEFAULT_KEYS).map(k=>[k.k,()=>run(k.a)]),[['change outfit',outfit],['ghosty lock screen',()=>setLock()],['back to work',()=>setGhosty(false)]]))}
+openMenu('ghost',[['ghosty mode',()=>setGhosty(true)],['work monitor',()=>run('monitor')],['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
 function ggMount(){
   if(GG.el){GG.el.remove();GG.b.remove();GG.el=null;GG.b=null;clearInterval(GG.drift)}
-  if(!fx.ghost)return;
+  if(!fx.ghost&&!ghosty)return;
   const el=h('div');el.id='gg';el.setAttribute('role','button');el.setAttribute('aria-label','ghost · tap to talk, hold for menu');
   el.innerHTML=`<div class="bob"><svg width="48" height="39" viewBox="0 0 16 13" shape-rendering="crispEdges"><g fill="var(--acc)">${HOUSE.gb.map((r,y)=>[...r].map((c,x)=>c==='X'?`<rect x="${x}" y="${y}" width="1" height="1"/>`:'').join('')).join('')}</g><g class="eyesg" fill="var(--bg)"></g></svg></div>`;
+  if(ghosty&&store.get('outfit','km')==='km')el.innerHTML=meSvg();
   const b=h('div');b.id='ggb';document.body.append(el,b);GG.el=el;GG.b=b;ggEyes();
-  const p=store.get('ggPos',{x:innerWidth-74,y:innerHeight-230});ggPlace(p.x,p.y);
+  const p=ghosty?{x:innerWidth/2-80,y:innerHeight/2-90}:store.get('ggPos',{x:innerWidth-74,y:innerHeight-230});el.classList.add('drag');ggPlace(p.x,p.y);void el.offsetWidth;el.classList.remove('drag');
   let sx=0,sy=0,ox=0,oy=0,moved=false,down=false,lt=0,longed=false;
   el.addEventListener('pointerdown',e=>{down=true;moved=false;longed=false;sx=e.clientX;sy=e.clientY;ox=GG.x;oy=GG.y;el.setPointerCapture(e.pointerId);el.classList.add('drag');clearTimeout(lt);lt=setTimeout(()=>{if(!moved&&!GG.busy){longed=true;nat.buzz();ggMenu()}},550)});
   el.addEventListener('pointermove',e=>{if(!down)return;const dx=e.clientX-sx,dy=e.clientY-sy;if(!moved&&Math.hypot(dx,dy)>8){moved=true;clearTimeout(lt)}if(moved)ggPlace(ox+dx,oy+dy)});
@@ -2027,11 +2063,12 @@ function ggMount(){
     const t=Date.now();GG.taps=GG.taps.filter(x=>t-x<1600);GG.taps.push(t);if(GG.taps.length>=5){GG.taps=[];return ggTantrum()}snd(Math.random()<.75?'boo':'whisper',.4);ggSay(ggLine())};
   el.addEventListener('pointerup',up);el.addEventListener('pointercancel',()=>{down=false;clearTimeout(lt);el.classList.remove('drag')});
   el.addEventListener('contextmenu',e=>e.preventDefault());
-  GG.drift=setInterval(()=>{if(down||GG.busy||document.hidden)return;const p=store.get('ggPos',{x:GG.x,y:GG.y});ggPlace(p.x+(Math.random()*36-18),p.y+(Math.random()*28-14))},6000);
+  GG.drift=setInterval(()=>{if(down||GG.busy||document.hidden)return;const p=ghosty?{x:innerWidth/2-80,y:innerHeight/2-90}:store.get('ggPos',{x:GG.x,y:GG.y});ggPlace(p.x+(Math.random()*36-18),p.y+(Math.random()*28-14))},6000);
 }
 function shellTick(){clearTimeout(GG.sh);if(!fx.shell)return;GG.sh=setTimeout(()=>{if(!document.hidden){const ms=[...document.querySelectorAll('#rack .mod')];if(ms.length)glitch(ms[Math.floor(Math.random()*ms.length)])}shellTick()},35000+Math.random()*50000)}
-on('fx',()=>{if(!!GG.el!==!!fx.ghost)ggMount();shellTick()});
-setTimeout(()=>{ggMount();shellTick()},1200);addEventListener('resize',()=>{if(GG.el)ggPlace(GG.x,GG.y)});
+on('fx',()=>{if(!!GG.el!==!!(fx.ghost||ghosty))ggMount();shellTick()});
+if(store.get('ghosty',null)===null)store.set('ghosty',false);
+setTimeout(()=>{paintGhosty();ggMount();shellTick()},1200);addEventListener('resize',()=>{if(GG.el)ggPlace(GG.x,GG.y)});
 on('resume',()=>{syncPull();syncPush()});setInterval(()=>syncPull(),20000);setTimeout(()=>{syncPull(true);syncPush()},1500);
 $('#restore').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();
   rd.onload=()=>{let o;try{o=JSON.parse(rd.result)}catch(x){toast('restore: not a rack backup');return}
