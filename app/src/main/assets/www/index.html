@@ -1482,7 +1482,7 @@ function rackSheet(){
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('ghost sounds',fx.snd===undefined?TAB:fx.snd,bt=>{fx.snd=!(fx.snd===undefined?TAB:fx.snd);bt.setAttribute('aria-pressed',fx.snd);applyFx();snd('boo')}),tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
-    hr.append(tgl('ghosty mode',ghosty,()=>setGhosty(!ghosty)),tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
+    hr.append(tgl('ghosty mode',ghosty,()=>setGhosty(!ghosty)),tgl('off the clock',store.get('offClock',false),bt=>{const v=!store.get('offClock',false);store.set('offClock',v);store.set('offLast',null);bt.setAttribute('aria-pressed',v);toast(v?'ghosty after your shift':'off the clock: off');offTick()}),tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
       tgl('shell glitches',fx.shell,bt=>{fx.shell=!fx.shell;bt.setAttribute('aria-pressed',fx.shell);applyFx()}),
       tgl('haunted house',!fullLayout().find(x=>x.id==='haunt').off,bt=>{const l=fullLayout(),x=l.find(x=>x.id==='haunt');x.off=!x.off;bt.setAttribute('aria-pressed',!x.off);saveLayout(l)}));
     b.append(hr);
@@ -2155,6 +2155,8 @@ function ggMount(){
 function shellTick(){clearTimeout(GG.sh);if(!fx.shell)return;GG.sh=setTimeout(()=>{if(!document.hidden){const ms=[...document.querySelectorAll('#rack .mod')];if(ms.length)glitch(ms[Math.floor(Math.random()*ms.length)])}shellTick()},35000+Math.random()*50000)}
 on('fx',()=>{if(!!GG.el!==!!(fx.ghost||ghosty))ggMount();shellTick()});
 if(store.get('ghosty',null)===null)store.set('ghosty',false);
+function offTick(){if(!store.get('offClock',false))return;const c=monClock(),r=monDayOn(c),off=!(r&&c.m>=r[0]&&c.m<r[1]);if(off===store.get('offLast',null))return;store.set('offLast',off);syncing=true;try{setGhosty(off)}finally{syncing=false}}
+setInterval(offTick,30000);on('resume',offTick);setTimeout(offTick,1500);
 setTimeout(()=>{paintGhosty();ggMount();shellTick()},1200);addEventListener('resize',()=>{if(GG.el)ggPlace(GG.x,GG.y)});
 on('resume',()=>{syncPull();syncPush()});setInterval(()=>syncPull(),20000);setTimeout(()=>{syncPull(true);syncPush()},1500);
 $('#restore').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const rd=new FileReader();
