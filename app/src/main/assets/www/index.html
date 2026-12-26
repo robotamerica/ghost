@@ -766,7 +766,8 @@ const glitch=n=>{n.classList.remove('glitch');void n.offsetWidth;n.classList.add
 let apps=[];
 const uses=store.get('uses',{});
 let hidden=store.get('hidden',[]);
-const loadApps=()=>{apps=nat.apps().sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'}))};
+const WORKAPP=/slack|ringcentral|com\.glip|site ?capture|exactus|hover|outlook|dynamics/i;
+const loadApps=()=>{const g=store.get('ghosty',false);apps=nat.apps().filter(a=>!(g&&WORKAPP.test(a.label+' '+a.pkg))).sort((a,b)=>a.label.localeCompare(b.label,undefined,{sensitivity:'base'}))};
 const visibleApps=()=>apps.filter(a=>!hidden.includes(a.pkg));
 const label=p=>{const a=apps.find(x=>x.pkg===p);return a?a.label:p};
 const hash=s=>{let x=0;for(const c of s)x=(x*31+c.charCodeAt(0))>>>0;return x};
@@ -1871,7 +1872,7 @@ const mon=(()=>{
   setTimeout(()=>ingest(false),4000);
   setInterval(()=>{if(G&&G.readDoc)onNotif()},20000);
   setInterval(()=>{calWarn();if(el&&new Date().getSeconds()<15)paint()},15000);
-  function open(){if(el)return;closeMenu&&closeMenu();
+  function open(){if(ghosty)return toast('not now. it is your time');if(el)return;closeMenu&&closeMenu();
     el=h('div');el.id='mon';
     el.innerHTML='<div class="mwrap"><header><span>ghost os · work monitor</span><span id="monLive"></span><button type="button" id="monSk" aria-label="show skipped notifications"></button><button type="button" id="monSw" aria-label="switch between online and out of office">[● online]</button><button type="button" id="monX" aria-label="close monitor">[×]</button></header>'
       +'<div class="mclk"><div id="monT"><span id="monH">--</span><b>:</b><span id="monM">--</span></div><div id="monR"><span id="monD"></span><span id="monS"></span></div><div id="monN"></div><div id="monC"></div><button type="button" id="monW" aria-label="feed health, tap for details"></button></div>'
@@ -2139,12 +2140,12 @@ setInterval(()=>{const b=document.getElementById('gbar');if(!ghosty||!b||documen
   else if(r===1){m.classList.add('hide');setTimeout(()=>m.classList.remove('hide'),1600)}
   else if(r===2){const c=b.querySelectorAll('[data-k]'),x=c[Math.random()*c.length|0];x.classList.add('spooked');x.querySelector('span').textContent=['boo','BOO','~ooo~','hehe',"it's me"][Math.random()*5|0];setTimeout(()=>{x.classList.remove('spooked');gbPaint()},1400)}},4000);
 function paintGhosty(){const r=document.documentElement;r.classList.toggle('ghosty',ghosty);r.dataset.outfit=store.get('outfit','km');if(!document.getElementById('gghint')){const d=h('div','','tap to chat · hold for everything');d.id='gghint';document.body.append(d)};if(ghosty)gbMount()}
-function setGhosty(v){if(!!v===ghosty)return;ghosty=!!v;store.set('ghosty',ghosty);paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();if(ghosty){snd('boo');setTimeout(()=>ggSay('weekend shape. hold me for everything.',3600),300)}else{toast('back to work');rainLoop()}}
+function setGhosty(v){if(!!v===ghosty)return;ghosty=!!v;store.set('ghosty',ghosty);loadApps();emit('apps');if(ghosty&&mon.isOpen())mon.close();paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();if(ghosty){snd('boo');setTimeout(()=>ggSay('weekend shape. hold me for everything.',3600),300)}else{toast('back to work');rainLoop()}}
 function setOutfit(n){store.set('outfit',n);paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();setTimeout(()=>ggSay(n==='km'?'hi, it is you.':n+'. '+GSET[n].say+'.',2600),200)}
 function outfit(){document.getElementById('gpick')?.remove();const o=h('div');o.id='gpick';o.append(h('h3','','who is haunting today?'));const l=h('div','gl'),cur=store.get('outfit','km');
   for(const n of OUTFITS){const k=GSET[n],bt=h('button');bt.type='button';bt.style.background='#'+k.card;bt.style.color='#'+k.ink;bt.setAttribute('aria-pressed',n===cur);bt.innerHTML=gSvg(n)+'<span>'+n+'</span><small>'+k.say+'</small>';bt.addEventListener('click',()=>{o.remove();setOutfit(n)});l.append(bt)}
   const x=h('button','x','not now');x.type='button';x.addEventListener('click',()=>o.remove());l.append(x);o.append(l);document.body.append(o)}
-function ggMenu(){if(GG.b)GG.b.classList.remove('on');if(ghosty){const skip=['theme','ghosty'];return openMenu('boo · what shall we do?',BUILTINS.filter(x=>!skip.includes(x[0])).map(([a,t])=>[t,()=>run(a)]).concat(store.get('keys',DEFAULT_KEYS).map(k=>[k.k,()=>run(k.a)]),[['choose ghost',outfit],['ghosty lock screen',()=>setLock()],['back to work',()=>setGhosty(false)]]))}
+function ggMenu(){if(GG.b)GG.b.classList.remove('on');if(ghosty){const skip=['theme','ghosty','monitor'];return openMenu('boo · what shall we do?',BUILTINS.filter(x=>!skip.includes(x[0])).map(([a,t])=>[t,()=>run(a)]).concat(store.get('keys',DEFAULT_KEYS).filter(k=>k.a!=='monitor'&&!WORKAPP.test(k.k+' '+k.a)).map(k=>[k.k,()=>run(k.a)]),[['choose ghost',outfit],['ghosty lock screen',()=>setLock()],['back to work',()=>setGhosty(false)]]))}
 openMenu('ghost',[['ghosty mode',()=>setGhosty(true)],['ghost cal',()=>run('cal')],['work monitor',()=>run('monitor')],['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
 function ggMount(){
   if(GG.el){GG.el.remove();GG.b.remove();GG.el=null;GG.b=null;clearInterval(GG.drift)}
