@@ -131,6 +131,9 @@ html.ghosty #gbar{display:flex;flex-wrap:wrap;gap:6px;position:fixed;left:0;righ
 @media (min-width:700px){html.ghosty #gbar{font-size:19px;gap:10px}#gbar .row{gap:10px}#gbar .chip{min-height:40px;padding:4px 16px}#gbar .mini{width:56px;height:56px}#gbar .mini.float{transform:translateX(calc(100vw - 90px))}}
 #gghint{display:none}
 html.ghosty #gghint{display:block;position:fixed;left:0;right:0;bottom:calc(var(--sab,0px) + 28px);text-align:center;color:var(--sdim);font-size:16px;pointer-events:none}
+#cal{position:fixed;inset:0;z-index:71;background:var(--bg);display:flex;flex-direction:column;padding:var(--sat,0px) var(--sar,0px) var(--sab,0px) var(--sal,0px)}
+#cal iframe{flex:1;border:0;width:100%}
+#cal button{font:inherit;color:var(--sink);background:var(--bg);border:0;border-top:2px solid var(--edge);padding:12px}
 #mon{position:fixed;inset:0;z-index:70;background:var(--bg);color:var(--sink);display:flex;overflow:hidden;text-transform:lowercase}
 #mon .mwrap{flex:1;display:flex;flex-direction:column;min-height:0;padding:calc(var(--sat,0px) + 14px) 18px calc(var(--sab,0px) + 10px);transition:transform 2s}
 #mon header{display:flex;gap:1.5ch;align-items:center;font-size:14px;color:var(--sdim);border-bottom:2px solid var(--sink);padding:2px 0 6px}
@@ -702,7 +705,7 @@ const DEFAULT_KEYS=[
   {k:'cli',c:'c4',a:'pkg:com.termux'},{k:'web',c:'c5',a:'pkg:org.mozilla.firefox'},{k:'ai',c:'c1',a:'pkg:com.anthropic.claude'},{k:'mail',c:'c2',a:'pkg:com.google.android.gm'},
   {k:'auth',c:'c7',a:'pkg:com.google.android.apps.authenticator2'},{k:'map',c:'c3',a:'pkg:com.google.android.apps.maps'},{k:'git',c:'c6',a:'url:https://github.com/robotamerica'},{k:'cam',c:'c5',a:'pkg:com.google.android.GoogleCamera'}
 ];
-const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings'],['monitor','work monitor'],['ghosty','ghosty mode']];
+const BUILTINS=[['jot','jot a line'],['jots','jot editor'],['apps','app drawer'],['tty','terminal'],['notify','notification shade'],['rack','rack settings'],['theme','cycle theme'],['focus','focus timer'],['torch','flashlight'],['settings','android settings'],['monitor','work monitor'],['cal','ghost cal'],['ghosty','ghosty mode']];
 const S={wifi:'android.settings.panel.action.INTERNET_CONNECTIVITY',bt:'android.settings.BLUETOOTH_SETTINGS',vol:'android.settings.panel.action.VOLUME',home:'android.settings.HOME_SETTINGS',notif:'android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS',power:'android.intent.action.POWER_USAGE_SUMMARY',storage:'android.settings.INTERNAL_STORAGE_SETTINGS',apps:'android.settings.APPLICATION_SETTINGS',about:'android.settings.DEVICE_INFO_SETTINGS',display:'android.settings.DISPLAY_SETTINGS'};
 
 const MOCK={
@@ -815,6 +818,12 @@ function focusToggle(){
 }
 function torchToggle(){if(!nat.hasTorch()){toast('no torch on this device');return false}const s=!nat.torchState();nat.torch(s);nat.buzz();emit('torch',s);return s}
 
+const cal={el:null,isOpen(){return!!this.el},close(){if(this.el){this.el.remove();this.el=null}},
+  open(){this.close();let t=null;try{t=G&&G.readDoc?G.readDoc('calendar.html'):null}catch(e){}
+    if(!t)return toast('no calendar yet. open ghostcal on the mac');
+    const o=h('div');o.id='cal';const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.srcdoc=t.replace(/"ghosty": (true|false)/,()=>'"ghosty": '+ghosty);
+    const x=h('button','','close');x.type='button';x.addEventListener('click',()=>this.close());o.append(f,x);document.body.append(o);this.el=o}};
+
 function run(a){
   if(!a)return;
   const i=a.indexOf(':');const kind=i<0?a:a.slice(0,i),arg=i<0?'':a.slice(i+1);
@@ -822,6 +831,7 @@ function run(a){
     case'apps':return drawer.open();
     case'tty':return tty.open();
     case'monitor':return mon.open();
+    case'cal':return cal.open();
     case'ghosty':return setGhosty(!ghosty);
     case'notify':return nat.shade()||toast('shade blocked here');
     case'rack':return rackSheet();
@@ -1905,6 +1915,7 @@ function monSheet(){
 }
 
 window.onShell=(ev,arg)=>{
+  if((ev==='back'||ev==='home')&&cal.isOpen()){cal.close();if(ev==='back')return}
   if((ev==='back'||ev==='home')&&mon.isOpen()){mon.close();if(ev==='back')return}
   if(ev==='back'){if(boomSheet.isOpen())boomSheet.close();else if(menu.classList.contains('on'))closeMenu();else if(jotEd.isOpen())jotEd.close();else if(tty.isOpen()){if(tty.game.isOn())tty.game.stop();else tty.close()}else if(drawer.isOpen())drawer.close();else if(sheet.classList.contains('on'))closeSheet();else if(document.body.classList.contains('edit'))setEdit(false);else rack.scrollTo({top:0,behavior:'smooth'})}
   else if(ev==='home'){closeMenu();if(jotEd.isOpen())jotEd.close();tty.close();drawer.close();closeSheet();document.body.classList.remove('edit');rack.scrollTo({top:0,behavior:'smooth'})}
@@ -2134,7 +2145,7 @@ function outfit(){document.getElementById('gpick')?.remove();const o=h('div');o.
   for(const n of OUTFITS){const k=GSET[n],bt=h('button');bt.type='button';bt.style.background='#'+k.card;bt.style.color='#'+k.ink;bt.setAttribute('aria-pressed',n===cur);bt.innerHTML=gSvg(n)+'<span>'+n+'</span><small>'+k.say+'</small>';bt.addEventListener('click',()=>{o.remove();setOutfit(n)});l.append(bt)}
   const x=h('button','x','not now');x.type='button';x.addEventListener('click',()=>o.remove());l.append(x);o.append(l);document.body.append(o)}
 function ggMenu(){if(GG.b)GG.b.classList.remove('on');if(ghosty){const skip=['theme','ghosty'];return openMenu('boo · what shall we do?',BUILTINS.filter(x=>!skip.includes(x[0])).map(([a,t])=>[t,()=>run(a)]).concat(store.get('keys',DEFAULT_KEYS).map(k=>[k.k,()=>run(k.a)]),[['choose ghost',outfit],['ghosty lock screen',()=>setLock()],['back to work',()=>setGhosty(false)]]))}
-openMenu('ghost',[['ghosty mode',()=>setGhosty(true)],['work monitor',()=>run('monitor')],['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
+openMenu('ghost',[['ghosty mode',()=>setGhosty(true)],['ghost cal',()=>run('cal')],['work monitor',()=>run('monitor')],['jot a line',()=>run('jot')],['jot editor',()=>run('jots')],['terminal',()=>run('tty')],['rack',()=>run('rack')],['hide ghost',()=>{fx.ghost=false;applyFx();toast('ghost hidden · rack › fx to bring it back')}]])}
 function ggMount(){
   if(GG.el){GG.el.remove();GG.b.remove();GG.el=null;GG.b=null;clearInterval(GG.drift)}
   if(!fx.ghost&&!ghosty)return;
