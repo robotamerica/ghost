@@ -819,10 +819,29 @@ function focusToggle(){
 }
 function torchToggle(){if(!nat.hasTorch()){toast('no torch on this device');return false}const s=!nat.torchState();nat.torch(s);nat.buzz();emit('torch',s);return s}
 
-const cal={el:null,isOpen(){return!!this.el},close(){if(this.el){this.el.remove();this.el=null}},
+const cal={el:null,isOpen(){return!!this.el},close(){if(this.el){this.el.remove();this.el=null}if(this.on){removeEventListener('message',this.on);this.on=null}},
+  notes(){let l=[];try{l=JSON.parse(G.listDocs('jots'))}catch(e){}const out={};
+    for(const f of l.sort()){const m=f.match(/^(\d{4}-\d\d-\d\d)[\w. -]*\.md$/);if(!m)continue;
+      for(const v of (G.readDoc('jots/'+f)||'').replace(/^---\n[\s\S]*?\n---\n/,'').split('\n')){const line=v.trim();if(!line||line[0]==='#')continue;
+        const j=line.match(/^▓\. (\d\d:\d\d)(?::\d\d)? \/\/ (.*)$/),row=[j?j[1]:'',j?j[2]:line.replace(/^[-* ]+/,''),f,line],day=out[m[1]]||(out[m[1]]=[]);
+        if(!day.some(r=>r[0]===row[0]&&r[1]===row[1]))day.push(row)}}
+    for(const k in out)out[k].sort((x,y)=>x[0].localeCompare(y[0]));return out},
+  save(m){const day=String(m.day),text=String(m.text||'').replace(/\s+/g,' ').trim(),old=String(m.old||''),file=String(m.file||day+JOTS[ME]),x=file.match(/^(\d{4}-\d\d-\d\d)[\w. -]*\.md$/);
+    if(!x||x[1]!==day)return'not saved: bad file name';
+    if(G.allFiles&&!G.allFiles()){G.askAllFiles();return'turn on all files access, then save again'}
+    let body=G.readDoc('jots/'+file)||'',msg=text?'saved':'deleted',p;
+    if(!old){if(!text)return'nothing to add';const d=new Date(),head=body?'':'# '+day.split('-').reverse().join('.')+'\n\n';
+      p=G.writeDoc('jots/'+file,head+'▓. '+[d.getHours(),d.getMinutes(),d.getSeconds()].map(n=>pad(n)).join(':')+' // '+text+'\n',true)}
+    else{const L=body.split('\n'),i=L.findIndex(v=>v.trim()===old);if(i<0)return'that note changed elsewhere. nothing saved.';
+      const h0=(old.match(/^(▓\. [\d:]+ \/\/ |[-*] )/)||[''])[0];if(text)L[i]=h0+text;else L.splice(i,1);p=G.writeDoc('jots/'+file,L.join('\n'),false)}
+    if(!p||!p.endsWith('/'+file))return'could not write '+file;
+    try{localStorage.removeItem('ghost:jotDoc:'+day)}catch(e){}emit('jot');nat.buzz();return msg},
   open(){this.close();let t=null;try{t=G&&G.readDoc?G.readDoc('calendar.html'):null}catch(e){}
     if(!t)return toast('no calendar yet. open ghostcal on the mac');
-    const o=h('div');o.id='cal';const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts');f.srcdoc=t.replace(/"ghosty": (true|false)/,()=>'"ghosty": '+ghosty);
+    const o=h('div');o.id='cal';const f=document.createElement('iframe');f.setAttribute('sandbox','allow-scripts allow-forms');f.srcdoc=t.replace(/"ghosty": (true|false)/,()=>'"ghosty": '+ghosty);
+    this.on=e=>{const m=e.data;if(e.source!==f.contentWindow||!m||!G||!G.listDocs)return;
+      const msg=m.gcal==='save'?this.save(m):'';if(m.gcal==='save'||m.gcal==='ready')f.contentWindow.postMessage({gcal:'notes',notes:this.notes(),msg},'*')};
+    addEventListener('message',this.on);
     const x=h('button','','close');x.type='button';x.addEventListener('click',()=>this.close());o.append(f,x);document.body.append(o);this.el=o}};
 
 function run(a){
