@@ -140,6 +140,20 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    public boolean keysOn() {
+        String on = Settings.Secure.getString(act.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+        return on != null && on.contains(act.getPackageName() + "/");
+    }
+
+    @JavascriptInterface
+    public void keysSettings() {
+        try {
+            act.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), onDisplay(current()));
+        } catch (Exception ignored) {
+        }
+    }
+
+    @JavascriptInterface
     public int heat() {
         if (Build.VERSION.SDK_INT < 29) return 0;
         return ((PowerManager) act.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus();

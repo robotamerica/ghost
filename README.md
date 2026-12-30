@@ -115,3 +115,9 @@ Ghosty mode: `alt y`, or right-click → ghosty mode. It shows only the ghost, h
 Windows: right-click a bay tile for open, open left, open right, open full or remove. In search, `alt ←` `alt →` `alt ↑` opens the selected app in that position. Android may ignore the position for an app that is already open.
 
 Staying cool: animations pause and refreshes slow down when the desk is not the front window or the phone reports moderate heat. `alt p` → `still` turns motion off for good.
+
+Spaces: five, `alt 1`–`alt 5` or `alt [` `alt ]`. Each keeps its own widgets, layout and bay. Spaces do not move app windows; for that use Android's own desktops (add one from the overview, switch with `super ctrl [` / `]`).
+
+Keys (left alt): `alt space` search, `alt d` dock, `ctrl alt 1`–`9` bay app, `alt enter` Termux, `alt h` show desk, `alt o` jot, `alt shift o` Zettelmind, `alt w` now, `alt f` focus, `alt g` text/paper, `alt t` theme, `alt y` ghosty, `alt p` patchbay, `alt /` list.
+
+To use them inside other apps: `alt p` → set up keys, then turn on **ghost hotkeys** in Accessibility. If it is greyed out: Settings → Apps → ghost → ⋮ → Allow restricted settings.

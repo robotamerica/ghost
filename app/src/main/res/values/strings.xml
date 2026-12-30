@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="keys_subtype">English · Español</string>
+    <string name="hotkeys_about">Keyboard shortcuts for ghost desk. Acts only on left alt shortcuts while an external display is connected. It does not read the screen, and it does not store or send what you type.</string>
 </resources>

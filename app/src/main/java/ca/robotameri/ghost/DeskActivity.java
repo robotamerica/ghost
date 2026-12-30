@@ -12,6 +12,12 @@ public class DeskActivity extends MainActivity {
         return open == null ? -1 : open.getWindowManager().getDefaultDisplay().getDisplayId();
     }
 
+    static boolean send(String combo) {
+        if (open == null) return false;
+        open.emit("key", combo);
+        return true;
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
