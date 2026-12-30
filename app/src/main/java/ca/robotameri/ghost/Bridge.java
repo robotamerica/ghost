@@ -10,6 +10,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.ComponentName;
 import android.content.Context;
+import android.view.Display;
+import android.hardware.display.DisplayManager;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
@@ -106,11 +108,37 @@ public class Bridge {
             Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-            act.startActivity(i);
+            act.startActivity(i, act instanceof DeskActivity ? onDisplay(current()) : null);
             return true;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    @JavascriptInterface
+    public boolean desk() {
+        try {
+            int target = current();
+            for (Display d : ((DisplayManager) act.getSystemService(Context.DISPLAY_SERVICE)).getDisplays()) {
+                if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0) {
+                    target = d.getDisplayId();
+                    break;
+                }
+            }
+            act.startActivity(new Intent(act, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), onDisplay(target));
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private int current() {
+        return act.getWindowManager().getDefaultDisplay().getDisplayId();
+    }
+
+    private Bundle onDisplay(int id) {
+        return ActivityOptions.makeBasic().setLaunchDisplayId(id).toBundle();
     }
 
     @JavascriptInterface

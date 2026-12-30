@@ -1669,6 +1669,7 @@ const tty=(()=>{
     web:['search the web',a=>{nat.url(CONFIG.search+encodeURIComponent(a));close()}],
     ai:['ask claude',a=>{nat.url(CONFIG.ask+encodeURIComponent(a));close()}],
     apps:['open the drawer',()=>{close();drawer.open()}],
+    desk:['ghost desk on the external display',()=>{G&&G.desk&&G.desk()?close():print('desk: could not open','e')}],
     rack:['rack settings',()=>{close();rackSheet()}],
     edit:['toggle rack edit',()=>{close();setEdit(!document.body.classList.contains('edit'))}],
     theme:['theme [wada310|onedark|phosphor]',a=>{const t=THEMES.includes(a)?a:THEMES[(THEMES.indexOf(theme)+1)%THEMES.length];setTheme(t);print('theme → '+t,'c')}],

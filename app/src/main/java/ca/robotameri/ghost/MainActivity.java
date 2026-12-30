@@ -51,7 +51,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        live = this;
+        if (getClass() == MainActivity.class) live = this;
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setOverScrollMode(WebView.OVER_SCROLL_NEVER);
@@ -126,7 +126,11 @@ public class MainActivity extends Activity {
         setContentView(web);
         edgeToEdge();
         web.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> edgeBands());
-        web.loadUrl("file:///android_asset/www/index.html");
+        web.loadUrl("file:///android_asset/www/" + page());
+    }
+
+    String page() {
+        return "index.html";
     }
 
     private void edgeBands() {

@@ -9,6 +9,7 @@ app/src/main/
   java/ca/robotameri/ghost/
     MainActivity.java              WebView shell, back/home/resume events, media picker
     Bridge.java                    window.ghost: apps, launch, stats, notifs, media, torch, volume
+    DeskActivity.java              desktop-mode screen (assets/www/desk.html)
     GhostListener.java             notification listener (signals + media deck)
   assets/www/index.html            the whole rack
 .github/workflows/build.yml        builds + publishes a "nightly" release
@@ -91,3 +92,16 @@ Everything visual is in `index.html`. The parts you'll touch most:
 - `[data-theme=…]` blocks: the plate, screen, LED, and cable colours
 
 To preview in a desktop browser, open `index.html` directly. Mock apps, stats, notifications and media fill in when `window.ghost` is absent.
+
+## ghost desk (Pixel desktop mode)
+
+Plug the Pixel into a monitor, then run `desk` in the ghost terminal, or open **ghost desk** from the taskbar's app list.
+
+| action | key |
+|---|---|
+| search apps | `/` or `ctrl space` |
+| bay popup | `` ` `` or `ctrl ↓` |
+| jot · now · focus 25 | `alt o` · `alt w` · `alt f` |
+| text/paper · next theme | `alt g` · `alt t` |
+
+Drag a module by its title bar. Right-click a bay tile to remove it.

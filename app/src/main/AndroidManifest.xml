@@ -46,6 +46,21 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".DeskActivity"
+            android:exported="true"
+            android:label="ghost desk"
+            android:launchMode="singleTask"
+            android:taskAffinity="ca.robotameri.ghost.desk"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|smallestScreenSize|density">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".GhostListener"
             android:exported="true"
