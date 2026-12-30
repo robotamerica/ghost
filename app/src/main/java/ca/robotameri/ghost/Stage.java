@@ -5,6 +5,7 @@ import android.content.AttributionSource;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.Intent;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.hardware.display.VirtualDisplay;
 import android.os.Binder;
@@ -20,19 +21,29 @@ import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.Surface;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class Stage extends Binder {
 
     static final String NAME = "ghost-stage";
     static final String LINK = "ca.robotameri.ghost.STAGE";
     static final String APP = "ca.robotameri.ghost";
-    static final int HELLO = 1, SHOW = 2, HIDE = 3, INPUT = 4, STOP = 5;
+    static final int HELLO = 1, SHOW = 2, HIDE = 3, INPUT = 4, STOP = 5, LAUNCH = 6, LIST = 7, CLOSE = 8;
 
     private static final int FLAGS = 1 | 2 | 8 | 1 << 6 | 1 << 7 | 1 << 10 | 1 << 11 | 1 << 12 | 1 << 13 | 1 << 14 | 1 << 15;
 
+    private static final Pattern TASK = Pattern.compile("^  \\* Task\\{\\w+ #(\\d+) type=standard .*?\\b[AI]=(?:\\d+:)?([\\w.]+)");
+    private final ExecutorService launcher = Executors.newSingleThreadExecutor();
     private final Context context;
     private final int appUid;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -145,6 +156,23 @@ public final class Stage extends Binder {
                     setDisplayId.invoke(event, display.getDisplay().getDisplayId());
                     inject.invoke(input, event, 0);
                 }
+            } else if (code == LAUNCH) {
+                String component = data.readString(), url = data.readString(), pkg = data.readString();
+                Rect bounds = new Rect(data.readInt(), data.readInt(), data.readInt(), data.readInt());
+                launcher.execute(() -> launch(component, url, pkg, bounds));
+            } else if (code == LIST) {
+                StringBuilder out = new StringBuilder();
+                for (String[] t : tasks()) out.append(t[0]).append('\t').append(t[1]).append('\n');
+                reply.writeNoException();
+                reply.writeString(out.toString());
+                return true;
+            } else if (code == CLOSE) {
+                int task = data.readInt();
+                if (task < 0) {
+                    List<String[]> open = tasks();
+                    if (!open.isEmpty()) task = Integer.parseInt(open.get(0)[0]);
+                }
+                if (task >= 0) remove(task);
             } else if (code == STOP) {
                 reply.writeNoException();
                 reply.writeInt(0);
@@ -181,6 +209,53 @@ public final class Stage extends Binder {
             run("am", "start", "--display", String.valueOf(id), "--windowingMode", "1", "-n", APP + "/.InnerDesk");
         }, 400);
         return id;
+    }
+
+    private void launch(String component, String url, String pkg, Rect r) {
+        if (display == null) return;
+        String id = String.valueOf(display.getDisplay().getDisplayId());
+        if (url != null) {
+            run("am", "start", "--display", id, "--windowingMode", "5", "-a", "android.intent.action.VIEW", "-d", url,
+                    "--es", "com.android.browser.application_id", String.valueOf(component), "-p", pkg);
+        } else {
+            run("am", "start", "--display", id, "--windowingMode", "5", "-f", "0x10200000",
+                    "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-n", component);
+        }
+        if (r.isEmpty()) return;
+        try {
+            Thread.sleep(700);
+            for (String[] t : tasks()) {
+                if (!t[1].startsWith(pkg)) continue;
+                run("am", "task", "resize", t[0], String.valueOf(r.left), String.valueOf(r.top),
+                        String.valueOf(r.right), String.valueOf(r.bottom));
+                return;
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private List<String[]> tasks() throws Exception {
+        List<String[]> out = new ArrayList<>();
+        if (display == null) return out;
+        String head = "Display #" + display.getDisplay().getDisplayId() + " ";
+        java.lang.Process p = new ProcessBuilder("dumpsys", "activity", "activities").start();
+        boolean here = false;
+        try (BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream()))) {
+            for (String line; (line = in.readLine()) != null; ) {
+                if (line.startsWith("Display #")) here = line.startsWith(head);
+                if (!here) continue;
+                Matcher m = TASK.matcher(line);
+                if (m.find() && !m.group(2).startsWith(APP)) out.add(new String[]{m.group(1), m.group(2)});
+            }
+        }
+        p.waitFor();
+        return out;
+    }
+
+    private void remove(int task) throws Exception {
+        Object atm = Class.forName("android.app.ActivityTaskManager").getMethod("getService").invoke(null);
+        Class.forName("android.app.IActivityTaskManager").getMethod("removeTask", int.class).invoke(atm, task);
     }
 
     private synchronized void release() {

@@ -16,6 +16,8 @@ body{text-shadow:var(--glow)}
 #bar .r{margin-left:auto;display:flex;gap:2ch}
 .dim{color:var(--dim)}.acc{color:var(--acc)}
 .k{cursor:pointer}
+#wins .win{display:inline-block;margin-left:14px;white-space:nowrap}
+#wins .win .acc{padding:0 6px}
 .mod{position:absolute;width:440px;animation:type .45s steps(10) both;z-index:10;touch-action:none}
 .mod.sized .body{height:var(--h);overflow:hidden}
 #m-patchbay .body{background:var(--bg)}
@@ -85,7 +87,7 @@ body.calm [style*="blink"]{animation:none!important}
 <div id="bar">
   <span class="k" data-a="mode"><span class="acc">●</span> km.nada:~$</span>
   <span class="k" data-a="now">» <span id="bnow">now</span></span>
-  <span id="bsp"></span><span class="r"><span class="k" data-a="jot">□ jot</span><span id="bmem"></span><span id="bbat"></span><span><span id="bclock"></span><span class="acc" style="animation:blink 1s steps(1) infinite">▌</span></span></span>
+  <span id="bsp"></span><span id="wins"></span><span class="r"><span class="k" data-a="jot">□ jot</span><span id="bmem"></span><span id="bbat"></span><span><span id="bclock"></span><span class="acc" style="animation:blink 1s steps(1) infinite">▌</span></span></span>
 </div>
 <div id="allow" class="k acc"></div>
 <div id="gh"><div id="gtime"></div><div id="gsay"></div><div id="gbody"></div><div id="ghint">click to chat · right-click for everything</div></div>
@@ -487,7 +489,7 @@ function feeds(){
 
 let apps=[];
 let allApps=null;
-const loadApps=fresh=>{if(fresh||!allApps||!allApps.length)allApps=json(call('apps'),[]);apps=[...allApps,{label:'slack desktop',pkg:'ghost:slack'}].filter(a=>!(ghosty&&WORKAPP.test(a.label+' '+a.pkg))).map(a=>({label:a.label.toLowerCase(),pkg:a.pkg})).sort((a,b)=>a.label<b.label?-1:1)};
+const loadApps=fresh=>{if(fresh||!allApps||!allApps.length)allApps=json(call('apps'),[]);apps=[...allApps,...['slack','gmail','docs'].map(n=>({label:n+' desktop',pkg:'ghost:'+n}))].filter(a=>!(ghosty&&WORKAPP.test(a.label+' '+a.pkg))).map(a=>({label:a.label.toLowerCase(),pkg:a.pkg})).sort((a,b)=>a.label<b.label?-1:1)};
 function fullBay(){const b=store.get('bay',null);if(b)return b;try{return JSON.parse(localStorage.getItem('desk.bay'))||[]}catch(e){return[]}}
 function bayList(){
   let b=store.get('bay',null)||(space>1&&fullBay().length?fullBay():null);
@@ -502,13 +504,13 @@ function remember(pkg,side){
   for(const k in groups)groups[k]=groups[k].filter(a=>a.pkg!==pkg);
   (groups[space]=groups[space]||[]).push({pkg,side:side||''});store.set('groups',groups);
 }
-let slackUp=false;
+let lastSite='';
 function launch(pkg,side){
-  close();
-  if(pkg!=='ghost:slack'){if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.');return}
+  close();soon();
+  if(!pkg.startsWith('ghost:')){if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.');return}
   if(!apps.length)loadApps();
   const fx=apps.find(a=>a.label==='firefox')||{pkg:'org.mozilla.firefox'};
-  if(open_({pkg:slackUp?fx.pkg:pkg,side})){slackUp=true;remember(fx.pkg,side)}else say('firefox would not open.');
+  if(open_({pkg:lastSite===pkg?fx.pkg:pkg,side})){lastSite=pkg;remember(fx.pkg,side)}else say('firefox would not open.');
 }
 function showSpace(had){
   pending_.forEach(clearTimeout);pending_=[];
@@ -517,6 +519,19 @@ function showSpace(had){
   call('desk');
   pending_=list.map((a,i)=>setTimeout(()=>open_(a),350+i*350));
 }
+let wins=[],winT=0;
+function drawWins(){
+  if(document.visibilityState==='hidden')return;
+  const s=call('windows');if(!s)return;
+  const now=json(s,[]),had=wins;wins=now;
+  const gone=had.filter(w=>!now.some(n=>n.pkg===w.pkg)).map(w=>w.pkg);
+  if(gone.some(p=>p.includes('firefox')))lastSite='';
+  if(gone.length){for(const k in groups)groups[k]=groups[k].filter(a=>!gone.includes(a.pkg));store.set('groups',groups)}
+  $('#wins').innerHTML=now.filter(w=>!ghosty||!WORKAPP.test(w.label+' '+w.pkg)).map(w=>'<span class="win"><span class="k" data-a="win" data-i="'+esc(w.pkg)+'">'+esc(w.label)+'</span><span class="k acc" data-a="shut" data-i="'+w.id+'">×</span></span>').join('');
+}
+function soon(){clearTimeout(winT);winT=setTimeout(drawWins,1300)}
+function shut(id){call('closeWindow',id);soon()}
+setInterval(drawWins,5000);
 function forget(){delete groups[space];store.set('groups',groups);say('space '+space+' is empty now.')}
 function tileMenu(e,i){
   const a=bayList()[i],m=$('#menu');
@@ -568,7 +583,7 @@ function goSpace(n){
   if(was!==space)showSpace(had);
 }
 function drawSpaces(){$('#bsp').innerHTML=[1,2,3,4,5].map(n=>'<span class="k'+(n===space?' acc':' dim')+'" data-a="space" data-i="'+n+'"> '+n+' </span>').join('')}
-const KEYS=[['alt 1–5','spaces'],['alt [ ]','previous · next space'],['alt space','search apps'],['alt d','dock'],['ctrl alt 1–9','open bay app'],['alt enter','terminal'],['alt h','show the desk'],['alt q','forget this space’s apps'],['alt s','slack'],['alt o','jot'],['alt shift o','zettelmind'],['alt w','now'],['alt f','focus'],['alt g','text ⇄ paper'],['alt t','next theme (shift: back)'],['alt y','ghosty mode'],['alt p','patchbay'],['alt shift g','reload'],['alt /','this list']];
+const KEYS=[['alt 1–5','spaces'],['alt [ ]','previous · next space'],['alt space','search apps'],['alt d','dock'],['ctrl alt 1–9','open bay app'],['alt enter','terminal'],['alt h','show the desk'],['alt q','close the front app'],['alt s','slack'],['alt o','jot'],['alt shift o','zettelmind'],['alt w','now'],['alt f','focus'],['alt g','text ⇄ paper'],['alt t','next theme (shift: back)'],['alt y','ghosty mode'],['alt p','patchbay'],['alt shift g','reload'],['alt /','this list']];
 let seen='nothing yet';
 function help(){overlay('<div class="mod">'+frame('keys',KEYS.map(k=>'<div class="split"><span class="acc">'+k[0]+'</span><span>'+k[1]+'</span></div>').join('')+'<div class="dim sep">inside the desk, last saw: '+esc(seen)+'</div><div class="dim">everywhere: '+esc(call('keysLast')||'unknown')+'</div>')+'</div>')}
 const openApp=name=>{if(!apps.length)loadApps();const a=apps.find(x=>x.label.startsWith(name));if(a)launch(a.pkg);else say(name+' is not here.')};
@@ -576,7 +591,7 @@ function hotkey(c){
   if(ghosty&&!/^(alt\+(y|o|space|d|h|enter|\/)|ctrl\+alt\+\d)$/.test(c))return true;
   let m=c.match(/^alt\+([1-5])$/);if(m){goSpace(+m[1]);return true}
   m=c.match(/^ctrl\+alt\+([1-9])$/);if(m){const a=bayList()[m[1]-1];if(a)launch(a.pkg);return true}
-  const f={'alt+[':()=>goSpace(space-1),'alt+]':()=>goSpace(space+1),'alt+space':()=>over==='search'?close():search(),'alt+d':dock,'alt+h':()=>{close();hideMenu();call('desk')},'alt+q':forget,'alt+s':()=>launch('ghost:slack'),
+  const f={'alt+[':()=>goSpace(space-1),'alt+]':()=>goSpace(space+1),'alt+space':()=>over==='search'?close():search(),'alt+d':dock,'alt+h':()=>{close();hideMenu();call('desk')},'alt+q':()=>wins.length?shut(wins[0].id):forget(),'alt+s':()=>launch('ghost:slack'),
     'alt+enter':()=>openApp('termux'),'alt+shift+o':()=>openApp('zettelmind'),'alt+o':()=>focusInput('jot'),'alt+w':()=>focusInput('now'),'alt+f':()=>focus(focusLeft()?0:25),
     'alt+g':()=>pick('mode',look.mode==='paper'?'text':'paper'),'alt+t':()=>cycle(1),'alt+shift+t':()=>cycle(-1),'alt+y':toggleGhosty,'alt+p':()=>toggleMod('patchbay'),'alt+shift+g':()=>location.reload(),'alt+/':help}[c];
   if(f)f();
@@ -624,6 +639,8 @@ document.addEventListener('click',e=>{
   else if(a==='wear'){rack.set('outfit',i);outfit=i;close();drawn='';paint()}
   else if(a==='ghosty')toggleGhosty();
   else if(a==='space')goSpace(+i);
+  else if(a==='win'){call('launch',i);soon()}
+  else if(a==='shut')shut(+i);
   else if(a==='keys'){if(call('keysOn'))help();else call('keysSettings')}
   else if(a==='set')pick('theme',i);
   else if(a==='paper')pick('mode',look.mode==='paper'?'text':'paper');

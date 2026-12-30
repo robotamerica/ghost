@@ -85,6 +85,10 @@ public class GhostHotkeys extends AccessibilityService {
     }
 
     private void run(String combo, int display) {
+        if (combo.equals("alt+q") && StageLink.display(this) != -1) {
+            StageLink.close(-1);
+            return;
+        }
         if (staysBehind(combo) && DeskActivity.send(combo)) return;
         boolean wasOpen = DeskActivity.shownOn() != -1;
         int stage = StageLink.display(this);

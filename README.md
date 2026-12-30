@@ -137,3 +137,7 @@ Start it once after every phone reboot or ghost update, with USB debugging on an
     ./ghost-stage.sh
 
 Then plug into the monitor. `./ghost-stage.sh stop` ends it, `./ghost-stage.sh log` shows what went wrong. On the monitor, ctrl+alt+backspace returns to the plain desk.
+
+Search for "slack desktop", "gmail desktop" or "docs desktop" to open those sites in Firefox. Turn on Firefox's Settings, Site settings, "Always request desktop site" once.
+
+Open apps are listed in the top bar. Click a name to bring its window forward, click × (or alt+q) to close it.

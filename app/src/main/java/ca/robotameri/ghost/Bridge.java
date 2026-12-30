@@ -107,11 +107,11 @@ public class Bridge {
 
     @JavascriptInterface
     public boolean launch(String pkg) {
+        if (act instanceof InnerDesk) return onStage(pkg, null);
         try {
             Intent i = intentFor(pkg);
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
-            if (act instanceof InnerDesk) return launchAt(pkg, null);
             act.startActivity(i, act instanceof DeskActivity ? onDisplay(current()) : null);
             return true;
         } catch (Exception e) {
@@ -122,6 +122,7 @@ public class Bridge {
     @JavascriptInterface
     @SuppressWarnings("deprecation")
     public boolean launchAt(String pkg, String side) {
+        if (act instanceof InnerDesk) return onStage(pkg, side);
         try {
             Intent i = intentFor(pkg);
             if (i == null) return false;
@@ -136,15 +137,64 @@ public class Bridge {
             act.startActivity(i, o.toBundle());
             return true;
         } catch (Exception e) {
-            return !(act instanceof InnerDesk) && launch(pkg);
+            return launch(pkg);
         }
     }
 
+    @SuppressWarnings("deprecation")
+    private boolean onStage(String pkg, String side) {
+        try {
+            Intent i = intentFor(pkg);
+            if (i == null) return false;
+            DisplayMetrics m = new DisplayMetrics();
+            act.getWindowManager().getDefaultDisplay().getRealMetrics(m);
+            int top = Math.round(36 * m.density), bottom = m.heightPixels - Math.round(64 * m.density), mid = m.widthPixels / 2;
+            Rect r = new Rect("right".equals(side) ? mid : 0, top, "left".equals(side) ? mid : m.widthPixels, bottom);
+            if (i.getData() != null) {
+                return StageLink.launch(i.getStringExtra("com.android.browser.application_id"), i.getDataString(), i.getPackage(), r);
+            }
+            if (i.getComponent() == null) return false;
+            return StageLink.launch(i.getComponent().flattenToString(), null, i.getComponent().getPackageName(), r);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    @JavascriptInterface
+    public String windows() {
+        if (!(act instanceof InnerDesk)) return "";
+        String list = StageLink.list();
+        if (list == null) return "";
+        org.json.JSONArray out = new org.json.JSONArray();
+        for (String line : list.split("\n")) {
+            String[] t = line.split("\t");
+            if (t.length < 2) continue;
+            String label = t[1].substring(t[1].lastIndexOf('.') + 1);
+            try {
+                label = act.getPackageManager().getApplicationLabel(act.getPackageManager().getApplicationInfo(t[1], 0)).toString();
+            } catch (Exception ignored) {
+            }
+            try {
+                out.put(new org.json.JSONObject().put("id", Integer.parseInt(t[0])).put("pkg", t[1]).put("label", label.toLowerCase(java.util.Locale.ROOT)));
+            } catch (Exception ignored) {
+            }
+        }
+        return out.toString();
+    }
+
+    @JavascriptInterface
+    public void closeWindow(int id) {
+        if (act instanceof InnerDesk) StageLink.close(id);
+    }
+
     private Intent intentFor(String pkg) {
-        if ("ghost:slack".equals(pkg)) {
-            return new Intent(Intent.ACTION_VIEW, Uri.parse("https://app.slack.com/client"))
+        String site = "ghost:slack".equals(pkg) ? "https://app.slack.com/client"
+                : "ghost:gmail".equals(pkg) ? "https://mail.google.com/mail/u/0/"
+                : "ghost:docs".equals(pkg) ? "https://docs.google.com/document/u/0/" : null;
+        if (site != null) {
+            return new Intent(Intent.ACTION_VIEW, Uri.parse(site))
                     .setPackage("org.mozilla.firefox")
-                    .putExtra("com.android.browser.application_id", act.getPackageName() + ".slack");
+                    .putExtra("com.android.browser.application_id", act.getPackageName() + "." + pkg.substring(6));
         }
         return act.getPackageManager().getLaunchIntentForPackage(pkg);
     }

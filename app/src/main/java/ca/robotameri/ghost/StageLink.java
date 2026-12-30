@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Binder;
 import android.os.Build;
@@ -93,6 +94,39 @@ final class StageLink {
             if (event instanceof MotionEvent) ((MotionEvent) event).writeToParcel(p, 0);
             else ((KeyEvent) event).writeToParcel(p, 0);
         });
+    }
+
+    static boolean launch(String component, String url, String pkg, Rect r) {
+        return call(Stage.LAUNCH, p -> {
+            p.writeString(component);
+            p.writeString(url);
+            p.writeString(pkg);
+            p.writeInt(r.left);
+            p.writeInt(r.top);
+            p.writeInt(r.right);
+            p.writeInt(r.bottom);
+        }) == 0;
+    }
+
+    static void close(int task) {
+        call(Stage.CLOSE, p -> p.writeInt(task));
+    }
+
+    static String list() {
+        IBinder b = stage;
+        if (b == null) return null;
+        Parcel data = Parcel.obtain(), reply = Parcel.obtain();
+        try {
+            data.writeInterfaceToken(Stage.APP);
+            b.transact(Stage.LIST, data, reply, 0);
+            reply.readException();
+            return reply.readString();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            data.recycle();
+            reply.recycle();
+        }
     }
 
     private static int call(int code, Fill fill) {
