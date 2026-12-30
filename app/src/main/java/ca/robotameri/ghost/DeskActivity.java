@@ -27,6 +27,12 @@ public class DeskActivity extends MainActivity {
     }
 
     @Override
+    public void onTopResumedActivityChanged(boolean top) {
+        super.onTopResumedActivityChanged(top);
+        emit("front", top ? "1" : "0");
+    }
+
+    @Override
     String page() {
         return "desk.html";
     }

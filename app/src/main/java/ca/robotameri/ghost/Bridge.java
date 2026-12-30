@@ -10,6 +10,8 @@ import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.ComponentName;
 import android.content.Context;
+import android.util.DisplayMetrics;
+import android.graphics.Rect;
 import android.view.Display;
 import android.hardware.display.DisplayManager;
 import android.content.Intent;
@@ -32,6 +34,7 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.os.StatFs;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -116,15 +119,54 @@ public class Bridge {
     }
 
     @JavascriptInterface
+    @SuppressWarnings("deprecation")
+    public boolean launchAt(String pkg, String side) {
+        try {
+            Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+            if (i == null) return false;
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            DisplayMetrics m = new DisplayMetrics();
+            act.getWindowManager().getDefaultDisplay().getRealMetrics(m);
+            int top = Math.round(36 * m.density), bottom = m.heightPixels - Math.round(64 * m.density), mid = m.widthPixels / 2;
+            int left = "right".equals(side) ? mid : 0;
+            int right = "left".equals(side) ? mid : m.widthPixels;
+            ActivityOptions o = ActivityOptions.makeBasic().setLaunchDisplayId(current());
+            o.setLaunchBounds(new Rect(left, top, right, bottom));
+            act.startActivity(i, o.toBundle());
+            return true;
+        } catch (Exception e) {
+            return launch(pkg);
+        }
+    }
+
+    @JavascriptInterface
+    public int heat() {
+        if (Build.VERSION.SDK_INT < 29) return 0;
+        return ((PowerManager) act.getSystemService(Context.POWER_SERVICE)).getCurrentThermalStatus();
+    }
+
+    @JavascriptInterface
     public boolean desk() {
         try {
             int target = external(act);
             if (target == Display.DEFAULT_DISPLAY) target = current();
-            act.startActivity(new Intent(act, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), onDisplay(target));
+            ActivityOptions o = ActivityOptions.makeBasic().setLaunchDisplayId(target);
+            Display d = ((DisplayManager) act.getSystemService(Context.DISPLAY_SERVICE)).getDisplay(target);
+            if (target != Display.DEFAULT_DISPLAY && d != null) {
+                DisplayMetrics m = new DisplayMetrics();
+                d.getRealMetrics(m);
+                o.setLaunchBounds(new Rect(0, 0, m.widthPixels, m.heightPixels));
+            }
+            act.startActivity(new Intent(act, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), o.toBundle());
             return true;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    @JavascriptInterface
+    public boolean isHome() {
+        return act.getIntent() != null && act.getIntent().hasCategory(Intent.CATEGORY_SECONDARY_HOME);
     }
 
     static int external(Context c) {

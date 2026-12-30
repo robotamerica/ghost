@@ -104,4 +104,14 @@ Plug the Pixel into a monitor with ghost on the phone screen and choose **Deskto
 | jot · now · focus 25 | `alt o` · `alt w` · `alt f` |
 | text/paper · next theme | `alt g` · `alt t` |
 
-Drag a module by its title bar. Right-click a bay tile to remove it.
+Drag a module anywhere that is not a button. Resize from its right edge, bottom edge or corner. Right-click the wallpaper for the menu, a title bar to hide a module, a bay tile to remove it.
+
+Settings: `alt p` (theme, paper, size, glass, modules). `ctrl +` and `ctrl -` scale the desk.
+
+If Android allows it, ghost desk is the home screen of the external display. The settings panel says which you got.
+
+Ghosty mode: `alt y`, or right-click → ghosty mode. It shows only the ghost, hides work apps from search and the bay, and leaves via right-click → leave ghosty mode. It follows the newest ghosty switch from the Mac or phone; switching on the desk stays on the desk.
+
+Windows: right-click a bay tile for open, open left, open right, open full or remove. In search, `alt ←` `alt →` `alt ↑` opens the selected app in that position. Android may ignore the position for an app that is already open.
+
+Staying cool: animations pause and refreshes slow down when the desk is not the front window or the phone reports moderate heat. `alt p` → `still` turns motion off for good.

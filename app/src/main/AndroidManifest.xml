@@ -50,7 +50,7 @@
             android:name=".DeskActivity"
             android:exported="true"
             android:label="ghost desk"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:taskAffinity="ca.robotameri.ghost.desk"
             android:resizeableActivity="true"
             android:windowSoftInputMode="adjustResize"
@@ -58,6 +58,11 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.SECONDARY_HOME" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
 
