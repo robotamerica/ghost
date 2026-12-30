@@ -4,3 +4,7 @@ app/build/
 local.properties
 ghost.apk
 *.keystore
+desk-proof.txt
+monitor-probe.txt
+monitor-decor.txt
+ghost-stage.log

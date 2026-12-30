@@ -124,6 +124,16 @@ To use them inside other apps: `alt p` → set up keys, then turn on **ghost hot
 
 Apps opened from the desk belong to the space you opened them on: switching spaces brings the desk forward, then that space's apps. `alt q` forgets them. Apps opened from Android's taskbar are not tracked.
 
-`alt s` opens ghost slack, the desktop Slack web app in its own window. Huddles and notifications stay with the phone app.
+`alt s` opens Slack's web app in Firefox. Turn on Firefox's `Desktop site` for it once. Install Tampermonkey in Firefox to run the Nyoom theme.
 
 The desk runs full screen over Pixel's desktop. It cannot replace it as the system home.
+
+### ghost's own screen (no Pixel desktop)
+
+A small helper runs as the Android shell, makes a second screen with no system decorations, and ghost shows it on the monitor. Mouse and keyboard are forwarded into it.
+
+Start it once after every phone reboot or ghost update, with USB debugging on and the phone plugged into the Mac:
+
+    ./ghost-stage.sh
+
+Then plug into the monitor. `./ghost-stage.sh stop` ends it, `./ghost-stage.sh log` shows what went wrong. On the monitor, ctrl+alt+backspace returns to the plain desk.

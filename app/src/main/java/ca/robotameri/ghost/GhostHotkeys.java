@@ -87,8 +87,10 @@ public class GhostHotkeys extends AccessibilityService {
     private void run(String combo, int display) {
         if (staysBehind(combo) && DeskActivity.send(combo)) return;
         boolean wasOpen = DeskActivity.shownOn() != -1;
+        int stage = StageLink.display(this);
+        if (stage != -1) display = stage;
         try {
-            startActivity(new Intent(this, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            startActivity(new Intent(this, stage != -1 ? InnerDesk.class : DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                     ActivityOptions.makeBasic().setLaunchDisplayId(display).toBundle());
         } catch (Exception ignored) {
             return;

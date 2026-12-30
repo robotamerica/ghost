@@ -111,6 +111,7 @@ public class Bridge {
             Intent i = intentFor(pkg);
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+            if (act instanceof InnerDesk) return launchAt(pkg, null);
             act.startActivity(i, act instanceof DeskActivity ? onDisplay(current()) : null);
             return true;
         } catch (Exception e) {
@@ -135,12 +136,16 @@ public class Bridge {
             act.startActivity(i, o.toBundle());
             return true;
         } catch (Exception e) {
-            return launch(pkg);
+            return !(act instanceof InnerDesk) && launch(pkg);
         }
     }
 
     private Intent intentFor(String pkg) {
-        if ("ghost:slack".equals(pkg)) return new Intent(act, SlackActivity.class);
+        if ("ghost:slack".equals(pkg)) {
+            return new Intent(Intent.ACTION_VIEW, Uri.parse("https://app.slack.com/client"))
+                    .setPackage("org.mozilla.firefox")
+                    .putExtra("com.android.browser.application_id", act.getPackageName() + ".slack");
+        }
         return act.getPackageManager().getLaunchIntentForPackage(pkg);
     }
 
@@ -195,7 +200,7 @@ public class Bridge {
 
     static int external(Context c) {
         for (Display d : ((DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE)).getDisplays()) {
-            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0) return d.getDisplayId();
+            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0 && !Stage.NAME.equals(d.getName())) return d.getDisplayId();
         }
         return Display.DEFAULT_DISPLAY;
     }

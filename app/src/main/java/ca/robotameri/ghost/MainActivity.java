@@ -50,7 +50,7 @@ public class MainActivity extends Activity {
 
     private final Runnable plugged = () -> {
         int id = Bridge.external(this);
-        if (id != Display.DEFAULT_DISPLAY && id != DeskActivity.dismissed && id != DeskActivity.shownOn()) bridge.desk();
+        if (id != Display.DEFAULT_DISPLAY && id != DeskActivity.dismissed && id != DeskActivity.shownOn() && id != DeskActivity.hostedOn) bridge.desk();
     };
 
     private final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
@@ -225,6 +225,13 @@ public class MainActivity extends Activity {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus && immersive) setBarsHidden(true);
+    }
+
+    void web(boolean on) {
+        if (web == null) return;
+        web.setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        if (on) web.onResume();
+        else web.onPause();
     }
 
     void focusWeb() {

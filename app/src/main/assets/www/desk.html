@@ -502,7 +502,14 @@ function remember(pkg,side){
   for(const k in groups)groups[k]=groups[k].filter(a=>a.pkg!==pkg);
   (groups[space]=groups[space]||[]).push({pkg,side:side||''});store.set('groups',groups);
 }
-function launch(pkg,side){close();if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.')}
+let slackUp=false;
+function launch(pkg,side){
+  close();
+  if(pkg!=='ghost:slack'){if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.');return}
+  if(!apps.length)loadApps();
+  const fx=apps.find(a=>a.label==='firefox')||{pkg:'org.mozilla.firefox'};
+  if(open_({pkg:slackUp?fx.pkg:pkg,side})){slackUp=true;remember(fx.pkg,side)}else say('firefox would not open.');
+}
 function showSpace(had){
   pending_.forEach(clearTimeout);pending_=[];
   const list=groups[space]||[];

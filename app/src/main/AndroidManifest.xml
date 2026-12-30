@@ -66,6 +66,17 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".InnerDesk"
+            android:exported="true"
+            android:label="ghost desk"
+            android:launchMode="singleTop"
+            android:taskAffinity="ca.robotameri.ghost.stage"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|smallestScreenSize|density" />
+
         <service
             android:name=".GhostListener"
             android:exported="true"
@@ -75,20 +86,6 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-        <activity
-            android:name=".SlackActivity"
-            android:exported="true"
-            android:label="ghost slack"
-            android:taskAffinity="ca.robotameri.ghost.slack"
-            android:launchMode="singleTask"
-            android:resizeableActivity="true"
-            android:windowSoftInputMode="adjustResize"
-            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|smallestScreenSize|density">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
         <service
             android:name=".GhostHotkeys"
             android:exported="true"
