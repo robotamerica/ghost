@@ -118,18 +118,20 @@ public class Bridge {
     @JavascriptInterface
     public boolean desk() {
         try {
-            int target = current();
-            for (Display d : ((DisplayManager) act.getSystemService(Context.DISPLAY_SERVICE)).getDisplays()) {
-                if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0) {
-                    target = d.getDisplayId();
-                    break;
-                }
-            }
+            int target = external(act);
+            if (target == Display.DEFAULT_DISPLAY) target = current();
             act.startActivity(new Intent(act, DeskActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), onDisplay(target));
             return true;
         } catch (Exception e) {
             return false;
         }
+    }
+
+    static int external(Context c) {
+        for (Display d : ((DisplayManager) c.getSystemService(Context.DISPLAY_SERVICE)).getDisplays()) {
+            if (d.getDisplayId() != Display.DEFAULT_DISPLAY && (d.getFlags() & Display.FLAG_PRIVATE) == 0) return d.getDisplayId();
+        }
+        return Display.DEFAULT_DISPLAY;
     }
 
     @SuppressWarnings("deprecation")

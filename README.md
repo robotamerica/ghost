@@ -95,7 +95,7 @@ To preview in a desktop browser, open `index.html` directly. Mock apps, stats, n
 
 ## ghost desk (Pixel desktop mode)
 
-Plug the Pixel into a monitor, then run `desk` in the ghost terminal, or open **ghost desk** from the taskbar's app list.
+Plug the Pixel into a monitor with ghost on the phone screen and choose **Desktop**: ghost desk opens on the monitor. To reopen it, run `desk` or open **ghost desk** from the taskbar's app list.
 
 | action | key |
 |---|---|

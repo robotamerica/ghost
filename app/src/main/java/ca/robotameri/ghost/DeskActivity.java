@@ -1,6 +1,30 @@
 package ca.robotameri.ghost;
 
+import android.os.Bundle;
+
 public class DeskActivity extends MainActivity {
+
+    static int dismissed = -1;
+    private static DeskActivity open;
+
+    @SuppressWarnings("deprecation")
+    static int shownOn() {
+        return open == null ? -1 : open.getWindowManager().getDefaultDisplay().getDisplayId();
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        open = this;
+    }
+
+    @SuppressWarnings("deprecation")
+    @Override
+    protected void onDestroy() {
+        if (isFinishing()) dismissed = getWindowManager().getDefaultDisplay().getDisplayId();
+        if (open == this) open = null;
+        super.onDestroy();
+    }
 
     @Override
     String page() {

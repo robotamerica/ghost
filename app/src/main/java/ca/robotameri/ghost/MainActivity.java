@@ -5,9 +5,13 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
 import android.graphics.Color;
+import android.hardware.display.DisplayManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Display;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -41,6 +45,36 @@ public class MainActivity extends Activity {
     private String insetsJs;
     private boolean immersive;
 
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private Bridge bridge;
+
+    private final Runnable plugged = () -> {
+        int id = Bridge.external(this);
+        if (id != Display.DEFAULT_DISPLAY && id != DeskActivity.dismissed && id != DeskActivity.shownOn()) bridge.desk();
+    };
+
+    private final DisplayManager.DisplayListener displays = new DisplayManager.DisplayListener() {
+        @Override
+        public void onDisplayAdded(int id) {
+            watch();
+        }
+
+        @Override
+        public void onDisplayChanged(int id) {
+            if (id != Display.DEFAULT_DISPLAY) watch();
+        }
+
+        @Override
+        public void onDisplayRemoved(int id) {
+        }
+    };
+
+    private void watch() {
+        if (getClass() != MainActivity.class) return;
+        main.removeCallbacks(plugged);
+        main.postDelayed(plugged, 1500);
+    }
+
     static void ping(String ev) {
         MainActivity a = live;
         if (a != null) a.runOnUiThread(() -> a.emit(ev, null));
@@ -64,7 +98,9 @@ public class MainActivity extends Activity {
         ws.setAllowFileAccessFromFileURLs(true);
         ws.setMediaPlaybackRequiresUserGesture(false);
 
-        web.addJavascriptInterface(new Bridge(this, web), "ghost");
+        bridge = new Bridge(this, web);
+        web.addJavascriptInterface(bridge, "ghost");
+        if (getClass() == MainActivity.class) ((DisplayManager) getSystemService(DISPLAY_SERVICE)).registerDisplayListener(displays, main);
 
         web.setOnApplyWindowInsetsListener((v, ins) -> {
             int t, b, l, r;
@@ -250,6 +286,7 @@ public class MainActivity extends Activity {
         super.onResume();
         if (GhostListener.inst == null) GhostListener.rebind(this);
         emit("resume", null);
+        watch();
     }
 
     @Override
@@ -290,6 +327,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (live == this) live = null;
+        ((DisplayManager) getSystemService(DISPLAY_SERVICE)).unregisterDisplayListener(displays);
+        main.removeCallbacks(plugged);
         super.onDestroy();
     }
 
