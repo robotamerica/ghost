@@ -269,9 +269,9 @@ const MODS=['chrono','today','focus','jots','feeds','signals','deck','vision','s
 const OFF=['system','patchbay'];
 let opt=Object.assign({},DEFAULT_OPT,store.get('opt',{}));
 const isOn=id=>store.get('on.'+id,!OFF.includes(id)&&!(SPACE_OFF[space]||[]).includes(id));
-let W=1280,H=800,Z=1;
+let W=1280,H=800,Z=1,autoK=1,lastMoved='';
 function fit(){
-  Z=Math.max(.5,Math.min(2.5,Math.min(innerWidth/1360,innerHeight/800)))*opt.size;
+  Z=Math.max(.5,Math.min(2.5,Math.min(innerWidth/1360,innerHeight/800)))*opt.size*autoK;
   W=innerWidth/Z;H=innerHeight/Z;
   const s=$('#stage').style;s.width=W+'px';s.height=H+'px';s.transform='scale('+Z+')';
 }
@@ -328,23 +328,45 @@ const LINE='─'.repeat(120);
 const frame=(name,body,right='')=>'<div class="head">┌─<b>'+name+'</b><span class="rule">'+LINE+'</span>'+(right?'<span>&nbsp;'+right+'&nbsp;</span>':'')+'─┐</div><div class="body">'+body+'</div><div class="foot">└<span class="rule">'+LINE+'</span>┘</div>';
 const COL={chrono:0,today:0,focus:0,deck:1,vision:1,patchbay:1,jots:2,feeds:2,signals:2,system:2};
 const ORDER=['chrono','today','focus','vision','deck','patchbay','jots','feeds','signals','system'];
-function arrange(){
-  const top=[44,44,44],xs=[24,Math.round(W/2-220),W-464];
-  const els=ORDER.map(id=>[id,$('#m-'+id),store.get('pos.'+id,null)]).filter(m=>m[1]);
-  for(const [id,el,pos] of [...els.filter(m=>m[2]),...els.filter(m=>!m[2])]){
-    const size=store.get('size.'+id,null),narrow=id==='deck'||id==='vision';
-    el.style.width=(size?Math.min(size[0],W-16):narrow?360:440)+'px';
-    el.classList.toggle('sized',!!(size&&size[1]));
-    if(size&&size[1])el.style.setProperty('--h',size[1]+'px');
-    let c=COL[id],x=xs[c]+(narrow?40:0),y=top[c];
-    if(pos){x=pos[0]*W;y=pos[1]*H;const mid=x+el.offsetWidth/2;c=mid<W/3?0:mid<W*2/3?1:2}
-    if(id==='patchbay'&&!pos)y=(H-el.offsetHeight)/2;
-    y=Math.max(36,Math.min(y,H-(pos?60:el.offsetHeight+4)));
-    if(id!=='patchbay')top[c]=Math.max(top[c],y+el.offsetHeight+18);
-    el.style.left=Math.max(0,Math.min(x,W-el.offsetWidth))+'px';
-    el.style.top=y+'px';
-    el.style.zIndex=id==='patchbay'?35:10;
+function pack(){
+  const gap=18,top=44,floor=H-(($('#bay').offsetHeight||90)+30);
+  const n=Math.max(1,Math.min(4,Math.floor((W-gap)/(360+gap)))),cw=Math.min(440,Math.floor((W-gap*(n+1))/n));
+  const colX=i=>n===1?gap:gap+i*(W-2*gap-cw)/(n-1);
+  const els=ORDER.map(id=>({id,el:$('#m-'+id)})).filter(m=>m.el&&m.id!=='patchbay');
+  for(const m of els){
+    const size=store.get('size.'+m.id,null);
+    m.el.style.width=(size?Math.min(size[0],W-2*gap):cw)+'px';
+    m.el.classList.toggle('sized',!!(size&&size[1]));
+    if(size&&size[1])m.el.style.setProperty('--h',size[1]+'px');
+    m.el.style.zIndex=10;m.pos=store.get('pos.'+m.id,null);
   }
+  const done=[];let fits=true;
+  const hit=(x,y,w,h)=>done.find(r=>x<r.x+r.w+gap-1&&x+w+gap-1>r.x&&y<r.y+r.h+gap-1&&y+h+gap-1>r.y);
+  const drop=(x,y,w,h)=>{let r;while((r=hit(x,y,w,h)))y=r.y+r.h+gap;return y};
+  const set=(m,x,y,w,h)=>{done.push({x,y,w,h});m.el.style.left=x+'px';m.el.style.top=y+'px'};
+  const free=[];
+  const pinned=els.filter(m=>m.pos).sort((a,b)=>(b.id===lastMoved)-(a.id===lastMoved));
+  for(const m of pinned){
+    const w=m.el.offsetWidth,h=m.el.offsetHeight,x=Math.max(0,Math.min(m.pos[0]*W,W-w)),y=drop(x,Math.max(top,m.pos[1]*H),w,h);
+    if(y+h>floor+40&&m.id!==lastMoved)free.push(m);else set(m,x,y,w,h);
+  }
+  for(const m of [...free,...els.filter(m=>!m.pos)]){
+    const w=m.el.offsetWidth,h=m.el.offsetHeight;
+    const spots=[...Array(n).keys()].map(i=>{const x=Math.max(0,Math.min(colX(i),W-w));return{i,x,y:drop(x,top,w,h)}});
+    const home=spots[Math.min(COL[m.id],n-1)];
+    const best=home.y+h<=floor?home:spots.sort((a,b)=>a.y-b.y||a.i-b.i)[0];
+    if(best.y+h>floor)fits=false;
+    set(m,best.x,best.y,w,h);
+  }
+  const pb=$('#m-patchbay');
+  if(pb){pb.style.width=Math.min(440,W-2*gap)+'px';pb.style.left=(W-pb.offsetWidth)/2+'px';pb.style.top=Math.max(36,(H-pb.offsetHeight)/2)+'px';pb.style.zIndex=35}
+  return fits;
+}
+function arrange(){
+  if(ghosty)return;
+  const before=Z;autoK=1;fit();
+  while(!pack()&&autoK>.62){autoK*=.94;fit()}
+  if(Math.abs(Z-before)>.001){drawn='';paint();placeGhost()}
 }
 function mod(id){
   let el=$('#m-'+id);
@@ -465,16 +487,30 @@ function feeds(){
 
 let apps=[];
 let allApps=null;
-const loadApps=fresh=>{if(fresh||!allApps||!allApps.length)allApps=json(call('apps'),[]);apps=allApps.filter(a=>!(ghosty&&WORKAPP.test(a.label+' '+a.pkg))).map(a=>({label:a.label.toLowerCase(),pkg:a.pkg})).sort((a,b)=>a.label<b.label?-1:1)};
+const loadApps=fresh=>{if(fresh||!allApps||!allApps.length)allApps=json(call('apps'),[]);apps=[...allApps,{label:'slack desktop',pkg:'ghost:slack'}].filter(a=>!(ghosty&&WORKAPP.test(a.label+' '+a.pkg))).map(a=>({label:a.label.toLowerCase(),pkg:a.pkg})).sort((a,b)=>a.label<b.label?-1:1)};
 function fullBay(){const b=store.get('bay',null);if(b)return b;try{return JSON.parse(localStorage.getItem('desk.bay'))||[]}catch(e){return[]}}
 function bayList(){
   let b=store.get('bay',null)||(space>1&&fullBay().length?fullBay():null);
-  if(!b){b=['firefox','claude','termux','zettelmind','files','whatsapp'].map(n=>apps.find(a=>a.label.startsWith(n))).filter(Boolean);if(b.length)store.set('bay',b)}
+  if(!b){b=['slack desktop','firefox','claude','termux','zettelmind','files','whatsapp'].map(n=>apps.find(a=>a.label.startsWith(n))).filter(Boolean);if(b.length)store.set('bay',b)}
   return ghosty?b.filter(a=>!WORKAPP.test(a.label+' '+a.pkg)):b;
 }
 const tile=(a,i,num)=>'<div class="tile" data-a="run" data-i="'+esc(a.pkg)+'" data-bay="'+i+'"><i>'+(num?i+1:esc(a.label[0]||'?'))+'</i>'+esc(a.label)+'</div>';
 function drawBay(){$('#bay').innerHTML=bayList().map((a,i)=>tile(a,i)).join('')+'<div class="tile" data-a="add"><i>+</i>add</div>'}
-function launch(pkg,side){close();if(!call(side?'launchAt':'launch',pkg,...(side?[side]:[])))say('that one would not open.')}
+let groups=store.get('groups',{}),pending_=[];
+const open_=a=>a.side?call('launchAt',a.pkg,a.side):call('launch',a.pkg);
+function remember(pkg,side){
+  for(const k in groups)groups[k]=groups[k].filter(a=>a.pkg!==pkg);
+  (groups[space]=groups[space]||[]).push({pkg,side:side||''});store.set('groups',groups);
+}
+function launch(pkg,side){close();if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.')}
+function showSpace(had){
+  pending_.forEach(clearTimeout);pending_=[];
+  const list=groups[space]||[];
+  if(!had&&!list.length)return;
+  call('desk');
+  pending_=list.map((a,i)=>setTimeout(()=>open_(a),350+i*350));
+}
+function forget(){delete groups[space];store.set('groups',groups);say('space '+space+' is empty now.')}
 function tileMenu(e,i){
   const a=bayList()[i],m=$('#menu');
   tileItems=[['open',()=>launch(a.pkg)],['open left',()=>launch(a.pkg,'left')],['open right',()=>launch(a.pkg,'right')],['open full',()=>launch(a.pkg,'full')],
@@ -519,19 +555,21 @@ function toggleMod(id){store.set('on.'+id,!isOn(id));render()}
 function resetLayout(){try{const re=new RegExp('^desk\\.'+(space>1?'s'+space+'\\.':'')+'(pos|size)\\.');Object.keys(localStorage).filter(k=>re.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}render()}
 function goSpace(n){
   if(ghosty)return;
-  space=(n+4)%5+1;store.set('space',space);close();hideMenu();
+  const had=(groups[space]||[]).length,was=space;space=(n+4)%5+1;store.set('space',space);close();hideMenu();
   document.querySelectorAll('#mods .mod').forEach(m=>m.remove());
   dirty=true;drawSpaces();drawBay();render();say('space '+space);
+  if(was!==space)showSpace(had);
 }
 function drawSpaces(){$('#bsp').innerHTML=[1,2,3,4,5].map(n=>'<span class="k'+(n===space?' acc':' dim')+'" data-a="space" data-i="'+n+'"> '+n+' </span>').join('')}
-const KEYS=[['alt 1–5','spaces'],['alt [ ]','previous · next space'],['alt space','search apps'],['alt d','dock'],['ctrl alt 1–9','open bay app'],['alt enter','terminal'],['alt h','show the desk'],['alt o','jot'],['alt shift o','zettelmind'],['alt w','now'],['alt f','focus'],['alt g','text ⇄ paper'],['alt t','next theme (shift: back)'],['alt y','ghosty mode'],['alt p','patchbay'],['alt shift g','reload'],['alt /','this list']];
-function help(){overlay('<div class="mod">'+frame('keys',KEYS.map(k=>'<div class="split"><span class="acc">'+k[0]+'</span><span>'+k[1]+'</span></div>').join(''))+'</div>')}
+const KEYS=[['alt 1–5','spaces'],['alt [ ]','previous · next space'],['alt space','search apps'],['alt d','dock'],['ctrl alt 1–9','open bay app'],['alt enter','terminal'],['alt h','show the desk'],['alt q','forget this space’s apps'],['alt s','slack'],['alt o','jot'],['alt shift o','zettelmind'],['alt w','now'],['alt f','focus'],['alt g','text ⇄ paper'],['alt t','next theme (shift: back)'],['alt y','ghosty mode'],['alt p','patchbay'],['alt shift g','reload'],['alt /','this list']];
+let seen='nothing yet';
+function help(){overlay('<div class="mod">'+frame('keys',KEYS.map(k=>'<div class="split"><span class="acc">'+k[0]+'</span><span>'+k[1]+'</span></div>').join('')+'<div class="dim sep">inside the desk, last saw: '+esc(seen)+'</div><div class="dim">everywhere: '+esc(call('keysLast')||'unknown')+'</div>')+'</div>')}
 const openApp=name=>{if(!apps.length)loadApps();const a=apps.find(x=>x.label.startsWith(name));if(a)launch(a.pkg);else say(name+' is not here.')};
 function hotkey(c){
   if(ghosty&&!/^(alt\+(y|o|space|d|h|enter|\/)|ctrl\+alt\+\d)$/.test(c))return true;
   let m=c.match(/^alt\+([1-5])$/);if(m){goSpace(+m[1]);return true}
   m=c.match(/^ctrl\+alt\+([1-9])$/);if(m){const a=bayList()[m[1]-1];if(a)launch(a.pkg);return true}
-  const f={'alt+[':()=>goSpace(space-1),'alt+]':()=>goSpace(space+1),'alt+space':()=>over==='search'?close():search(),'alt+d':dock,'alt+h':()=>{close();hideMenu()},
+  const f={'alt+[':()=>goSpace(space-1),'alt+]':()=>goSpace(space+1),'alt+space':()=>over==='search'?close():search(),'alt+d':dock,'alt+h':()=>{close();hideMenu();call('desk')},'alt+q':forget,'alt+s':()=>launch('ghost:slack'),
     'alt+enter':()=>openApp('termux'),'alt+shift+o':()=>openApp('zettelmind'),'alt+o':()=>focusInput('jot'),'alt+w':()=>focusInput('now'),'alt+f':()=>focus(focusLeft()?0:25),
     'alt+g':()=>pick('mode',look.mode==='paper'?'text':'paper'),'alt+t':()=>cycle(1),'alt+shift+t':()=>cycle(-1),'alt+y':toggleGhosty,'alt+p':()=>toggleMod('patchbay'),'alt+shift+g':()=>location.reload(),'alt+/':help}[c];
   if(f)f();
@@ -602,6 +640,7 @@ document.addEventListener('keydown',e=>{
   const typing=e.target.tagName==='INPUT';
   if(e.ctrlKey&&(e.key==='='||e.key==='+'||e.key==='-')){e.preventDefault();return setOpt('size',Math.max(.6,Math.min(1.6,Math.round((opt.size+(e.key==='-'?-.1:.1))*10)/10)))}
   if(e.altKey&&over==='search'&&SIDES[e.key]){e.preventDefault();if(!adding&&hits[sel])launch(hits[sel].pkg,SIDES[e.key]);return}
+  if((e.altKey||e.ctrlKey||e.metaKey)&&!/^(Alt|Control|Meta|Shift)/.test(e.code))seen=(e.metaKey?'meta+':'')+(e.ctrlKey?'ctrl+':'')+(e.altKey?'alt+':'')+e.code;
   if(e.altKey){const c=combo(e);if(c&&hotkey(c))e.preventDefault();return}
   if(e.ctrlKey&&e.code==='Space'){e.preventDefault();return over==='search'?close():search()}
   if(e.ctrlKey&&e.code==='ArrowDown'){e.preventDefault();return dock()}
@@ -657,13 +696,16 @@ document.addEventListener('pointerup',()=>{
   const {el,z,moved}=drag;drag=null;
   if(el.id==='ghost'){if(!moved)poke();return}
   if(!moved)return;
-  const id=el.id.slice(2);
+  const id=el.id.slice(2);lastMoved=id;
   document.querySelectorAll('#mods .mod').forEach(m=>store.set('pos.'+m.id.slice(2),[m.offsetLeft/W,m.offsetTop/H]));
   if(z){store.set('size.'+id,[el.offsetWidth,el.classList.contains('sized')?el.querySelector('.body').offsetHeight:0]);render()}
+  else arrange();
 });
 function placeGhost(){$('#ghost').style.left=W*.42+'px';$('#ghost').style.top=H*.68+'px'}
 addEventListener('resize',()=>{fit();drawn='';paint();arrange();placeGhost()});
 
+if(+store.get('lay',0)<2){try{Object.keys(localStorage).filter(k=>/^desk\.(s\d\.)?(pos|size)\./.test(k)).forEach(k=>localStorage.removeItem(k))}catch(e){}store.set('lay',2)}
+document.addEventListener('load',e=>{if(e.target.id==='vis')arrange()},true);
 fit();applyOpt();drawSpaces();loadApps();readLook();render();drawBay();placeGhost();syncFeeds(false);
 setInterval(()=>syncFeeds(false),18e5);
 let front=true,hot=false,last=0,beats=0,smil=0;

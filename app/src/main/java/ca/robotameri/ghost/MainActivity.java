@@ -227,6 +227,12 @@ public class MainActivity extends Activity {
         if (hasFocus && immersive) setBarsHidden(true);
     }
 
+    void focusWeb() {
+        if (web == null) return;
+        web.setFocusableInTouchMode(true);
+        web.requestFocus();
+    }
+
     void emit(String ev, String arg) {
         if (web == null) return;
         String js = "window.onShell&&onShell(" + JSONObject.quote(ev) + "," + (arg == null ? "null" : JSONObject.quote(arg)) + ")";

@@ -1,5 +1,6 @@
 package ca.robotameri.ghost;
 
+import android.os.Build;
 import android.os.Bundle;
 
 public class DeskActivity extends MainActivity {
@@ -30,6 +31,20 @@ public class DeskActivity extends MainActivity {
         if (isFinishing()) dismissed = getWindowManager().getDefaultDisplay().getDisplayId();
         if (open == this) open = null;
         super.onDestroy();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) return;
+        setBarsHidden(true);
+        focusWeb();
+        if (Build.VERSION.SDK_INT >= 34 && isInMultiWindowMode()) {
+            try {
+                requestFullscreenMode(FULLSCREEN_MODE_REQUEST_ENTER, null);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     @Override

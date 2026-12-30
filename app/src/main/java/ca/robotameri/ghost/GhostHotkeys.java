@@ -14,8 +14,22 @@ import java.util.Set;
 
 public class GhostHotkeys extends AccessibilityService {
 
+    static boolean live;
+    static String last = "nothing yet";
+
     private final Set<Integer> held = new HashSet<>();
     private final Handler main = new Handler(Looper.getMainLooper());
+
+    @Override
+    protected void onServiceConnected() {
+        live = true;
+    }
+
+    @Override
+    public boolean onUnbind(Intent intent) {
+        live = false;
+        return super.onUnbind(intent);
+    }
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
@@ -29,6 +43,11 @@ public class GhostHotkeys extends AccessibilityService {
     protected boolean onKeyEvent(KeyEvent e) {
         int code = e.getKeyCode();
         if (e.getAction() == KeyEvent.ACTION_UP) return held.remove(code);
+        if ((e.isAltPressed() || e.isCtrlPressed() || e.isMetaPressed()) && !KeyEvent.isModifierKey(code)) {
+            last = (e.isMetaPressed() ? "meta+" : "") + (e.isCtrlPressed() ? "ctrl+" : "")
+                    + (e.isAltPressed() ? (e.getMetaState() & KeyEvent.META_ALT_LEFT_ON) != 0 ? "left alt+" : "right alt+" : "")
+                    + KeyEvent.keyCodeToString(code).replace("KEYCODE_", "").toLowerCase(java.util.Locale.ROOT);
+        }
         if ((e.getMetaState() & KeyEvent.META_ALT_LEFT_ON) == 0 || e.isMetaPressed()) return false;
         String combo = combo(e);
         if (combo == null) return false;
@@ -53,7 +72,7 @@ public class GhostHotkeys extends AccessibilityService {
         else if (code == KeyEvent.KEYCODE_SLASH) key = "/";
         else if (code >= KeyEvent.KEYCODE_A && code <= KeyEvent.KEYCODE_Z) {
             char letter = (char) ('a' + code - KeyEvent.KEYCODE_A);
-            if ("dfghopwty".indexOf(letter) >= 0) key = String.valueOf(letter);
+            if ("dfghopqstwy".indexOf(letter) >= 0) key = String.valueOf(letter);
         }
         if (key == null) return null;
         if (shift && !(key.equals("t") || key.equals("o") || key.equals("g"))) return null;
@@ -61,7 +80,7 @@ public class GhostHotkeys extends AccessibilityService {
     }
 
     private static boolean staysBehind(String c) {
-        return c.startsWith("ctrl+") || c.equals("alt+enter") || c.equals("alt+shift+o") || c.equals("alt+g")
+        return c.startsWith("ctrl+") || c.equals("alt+enter") || c.equals("alt+s") || c.equals("alt+shift+o") || c.equals("alt+g")
                 || c.equals("alt+t") || c.equals("alt+shift+t") || c.equals("alt+f");
     }
 

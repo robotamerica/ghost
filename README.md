@@ -121,3 +121,9 @@ Spaces: five, `alt 1`–`alt 5` or `alt [` `alt ]`. Each keeps its own widgets, 
 Keys (left alt): `alt space` search, `alt d` dock, `ctrl alt 1`–`9` bay app, `alt enter` Termux, `alt h` show desk, `alt o` jot, `alt shift o` Zettelmind, `alt w` now, `alt f` focus, `alt g` text/paper, `alt t` theme, `alt y` ghosty, `alt p` patchbay, `alt /` list.
 
 To use them inside other apps: `alt p` → set up keys, then turn on **ghost hotkeys** in Accessibility. If it is greyed out: Settings → Apps → ghost → ⋮ → Allow restricted settings.
+
+Apps opened from the desk belong to the space you opened them on: switching spaces brings the desk forward, then that space's apps. `alt q` forgets them. Apps opened from Android's taskbar are not tracked.
+
+`alt s` opens ghost slack, the desktop Slack web app in its own window. Huddles and notifications stay with the phone app.
+
+The desk runs full screen over Pixel's desktop. It cannot replace it as the system home.

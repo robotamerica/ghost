@@ -108,7 +108,7 @@ public class Bridge {
     @JavascriptInterface
     public boolean launch(String pkg) {
         try {
-            Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+            Intent i = intentFor(pkg);
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             act.startActivity(i, act instanceof DeskActivity ? onDisplay(current()) : null);
@@ -122,7 +122,7 @@ public class Bridge {
     @SuppressWarnings("deprecation")
     public boolean launchAt(String pkg, String side) {
         try {
-            Intent i = act.getPackageManager().getLaunchIntentForPackage(pkg);
+            Intent i = intentFor(pkg);
             if (i == null) return false;
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
             DisplayMetrics m = new DisplayMetrics();
@@ -137,6 +137,16 @@ public class Bridge {
         } catch (Exception e) {
             return launch(pkg);
         }
+    }
+
+    private Intent intentFor(String pkg) {
+        if ("ghost:slack".equals(pkg)) return new Intent(act, SlackActivity.class);
+        return act.getPackageManager().getLaunchIntentForPackage(pkg);
+    }
+
+    @JavascriptInterface
+    public String keysLast() {
+        return (GhostHotkeys.live ? "service running" : "service not running") + " \u00b7 last saw: " + GhostHotkeys.last;
     }
 
     @JavascriptInterface
