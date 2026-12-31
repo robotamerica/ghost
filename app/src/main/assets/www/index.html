@@ -373,7 +373,7 @@ html.ghosty #gghint{display:block;position:fixed;left:0;right:0;bottom:calc(var(
     <div class="out" id="out"></div>
     <div class="gm" id="gm" hidden><canvas id="gmc"></canvas><div class="ghud" id="ghud"></div><div class="gmsg" id="gmsg"></div></div>
     <div class="sug" id="sug"></div>
-    <form class="pl" id="ttyF" autocomplete="off"><span class="ps" id="ps">km@ghost:~$</span><input id="cmd" type="text" enterkeyhint="go" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="command"></form>
+    <form class="pl" id="ttyF" autocomplete="off"><span class="ps" id="ps">boo@ghost:~$</span><input id="cmd" type="text" enterkeyhint="go" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="command"></form>
     <div class="kr" id="kr"></div>
   </div>
 </div>
@@ -662,6 +662,7 @@ html.ghosty[data-outfit] #mon .mr{border:2px solid var(--acc);border-radius:20px
 <input type="file" id="pick" accept="image/*,video/*" hidden>
 <input type="file" id="restore" accept=".json,application/json" hidden>
 
+<script src="words.js"></script>
 <script>
 {
 const $=(s,r=document)=>r.querySelector(s);
@@ -674,10 +675,10 @@ const GiB=b=>(b/1073741824).toFixed(1);
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const CONFIG={
-  user:'km.nada',host:'robotamerica',
+  user:'boo',host:'ghost',
   lat:17.06,lon:-96.72,
   focusMin:25,
-  mantras:['tend, don\'t optimize.','boring is the goal.','one thing at a time.','the plot does not scale.','maintenance is care.','what is enough?'],
+  mantras:wl('mantras',['tend, don\'t optimize.','boring is the goal.','one thing at a time.','the plot does not scale.','maintenance is care.','what is enough?']),
   search:'https://duckduckgo.com/?q=',
   ask:'https://claude.ai/new?q='
 };
@@ -1512,7 +1513,7 @@ function rackSheet(){
     b.append(h('div','sec','// fx'));const fr=h('div','row');
     fr.append(tgl('ghost sounds',fx.snd===undefined?TAB:fx.snd,bt=>{fx.snd=!(fx.snd===undefined?TAB:fx.snd);bt.setAttribute('aria-pressed',fx.snd);applyFx();snd('boo')}),tgl('matrix rain',fx.rain,bt=>{fx.rain=!fx.rain;bt.setAttribute('aria-pressed',fx.rain);applyFx()}),tgl('scanlines',fx.scan,bt=>{fx.scan=!fx.scan;bt.setAttribute('aria-pressed',fx.scan);applyFx()}),tgl('hide system bars',fx.bars,bt=>{fx.bars=!fx.bars;bt.setAttribute('aria-pressed',fx.bars);applyFx()}),tgl('theme follows sun',fx.auto,bt=>{fx.auto=!fx.auto;bt.setAttribute('aria-pressed',fx.auto);if(fx.auto){store.set(sunPeriod()==='day'?'themeDay':'themeNight',theme)}applyFx();toast(fx.auto?'day '+store.get('themeDay','wada310')+' · night '+store.get('themeNight','phosphor'):'theme fixed')}),tgl('edit rack',document.body.classList.contains('edit'),()=>{closeSheet();setEdit(!document.body.classList.contains('edit'))}));b.append(fr);
     b.append(h('div','sec','// haunt · ghost in the shell'));const hr=h('div','row');
-    hr.append(tgl('ghosty mode',ghosty,()=>setGhosty(!ghosty)),tgl('off the clock',store.get('offClock',false),bt=>{const v=!store.get('offClock',false);store.set('offClock',v);store.set('offLast',null);bt.setAttribute('aria-pressed',v);toast(v?'ghosty after your shift':'off the clock: off');offTick()}),tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap me, hold me, drag me.',3200),400)}),
+    hr.append(tgl('ghosty mode',ghosty,()=>setGhosty(!ghosty)),tgl('off the clock',store.get('offClock',false),bt=>{const v=!store.get('offClock',false);store.set('offClock',v);store.set('offLast',null);bt.setAttribute('aria-pressed',v);toast(v?'ghosty after your shift':'off the clock: off');offTick()}),tgl('ghost assistant',fx.ghost,bt=>{fx.ghost=!fx.ghost;bt.setAttribute('aria-pressed',fx.ghost);applyFx();if(fx.ghost)setTimeout(()=>ggSay('boo. tap, hold or drag.',3200),400)}),
       tgl('shell glitches',fx.shell,bt=>{fx.shell=!fx.shell;bt.setAttribute('aria-pressed',fx.shell);applyFx()}),
       tgl('haunted house',!fullLayout().find(x=>x.id==='haunt').off,bt=>{const l=fullLayout(),x=l.find(x=>x.id==='haunt');x.off=!x.off;bt.setAttribute('aria-pressed',!x.off);saveLayout(l)}));
     b.append(hr);
@@ -1716,7 +1717,7 @@ const tty=(()=>{
     exit:['close the terminal',()=>close()]
   };
   const exec=line=>{line=line.trim();if(!line)return;hist.push(line);if(hist.length>60)hist.shift();store.set('hist',hist);hi=hist.length;
-    print('km@ghost:~$ '+line,'d');
+    print('boo@ghost:~$ '+line,'d');
     if(line[0]==='?'){C.web[1](line.slice(1).trim());return}
     if(/^(boo|haunt|play)$/i.test(line)){game.start();return}
     const sp=line.indexOf(' '),w=(sp<0?line:line.slice(0,sp)).toLowerCase(),a=sp<0?'':line.slice(sp+1).trim();
@@ -1730,7 +1731,7 @@ const tty=(()=>{
     if(t[0]==='?')results.push({f:'search '+t.slice(1),d:'web',go:()=>exec(t)},{f:'ask '+t.slice(1),d:'claude',go:()=>exec('ai '+t.slice(1))});
     else if(sp>0&&['open','info','rm','hide'].includes(w))for(const x of findApps(a.toLowerCase()))results.push({f:mark(x.label,a.toLowerCase()),d:w,go:()=>exec(w+' '+x.label)});
     else{if(sp<0)for(const k of Object.keys(C))if(k.startsWith(lo))results.push({f:k,d:C[k][0],go:()=>{cmd.value=k+' ';suggest();cmd.focus()},cmd:true});
-      for(const x of findApps(lo,6))results.push({f:mark(x.label,lo),d:x.pkg.split('.').pop(),go:()=>{print('km@ghost:~$ '+t,'d');print('exec '+x.label.toLowerCase(),'g');launch(x.pkg);close()},pkg:x.pkg})}
+      for(const x of findApps(lo,6))results.push({f:mark(x.label,lo),d:x.pkg.split('.').pop(),go:()=>{print('boo@ghost:~$ '+t,'d');print('exec '+x.label.toLowerCase(),'g');launch(x.pkg);close()},pkg:x.pkg})}
     sug.replaceChildren(...results.slice(0,8).map((r,i)=>{const bt=h('button',i===0?'first':'');bt.type='button';const s=h('span');s.append(r.f);bt.append(s,h('small','',r.d));press(bt,()=>{const go=r.go;if(!r.cmd){cmd.value='';sug.replaceChildren()}go()},r.pkg?()=>appMenu(r.pkg):null);return bt}))};
   cmd.addEventListener('input',suggest);
   $('#ttyF').addEventListener('submit',e=>{e.preventDefault();const v=cmd.value;const t=v.trim();if(!t)return;
@@ -2038,7 +2039,7 @@ const houseSVG = (k, ox, oy, C, paper, live) => {
 const houseFX = () => {
   if (window.ghostHouse && window.ghostHouse.v === 2) return;
   const NS = "http://www.w3.org/2000/svg";
-  const JOKES = ["boo. — boo who? — don't cry, it's only a desktop.", "nobody home. that's the point.", "the rent is very reasonable. i'm dead.", "come back at midnight. better lamps.", "shh. the house is tending itself.", "i was told there'd be mezcal.", "wrong house. try kmsgarden.com.", "we're closed. forever. it's nice."];
+  const JOKES = wl('jokes',["boo. — boo who? — don't cry, it's only a desktop.", "nobody home. that's the point.", "the rent is very reasonable. perks of being dead.", "come back at midnight. better lamps.", "shh. the house is tending itself.", "there was talk of mezcal.", "wrong house. try kmsgarden.com.", "we're closed. forever. it's nice."]);
   const G = {
     v: 2,
     st: (g) => g.__gh || (g.__gh = { lit: new Set(), knock: 0, busy: false, party: false }),
@@ -2082,7 +2083,7 @@ const houseFX = () => {
       const g = G.root(el), S = G.st(g), arm = el.querySelector(".gh-armr"), eyes = el.querySelector(".gh-eyes");
       if (S.party || S.beep) return;
       S.beep = true; S.bi = (S.bi || 0) + 1;
-      const BOT = ["beep. is there a ghost in this shell?", "> ghost found in shell. keeping it.", "i only haunt localhost.", "01100010 01101111 01101111", "my ghost is a .md file.", "the net is vast. the plot is small.", "beep boop. tend, don't optimize."];
+      const BOT = wl('chat',["beep. is there a ghost in this shell?", "> ghost found in shell. keeping it.", "only haunts localhost.", "01100010 01101111 01101111", "the ghost is a .md file.", "the net is vast. the plot is small.", "beep boop. tend, don't optimize."]);
       arm.setAttribute("d", "M388 204L394 198");
       arm.style.transformOrigin = "388px 204px"; arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-22deg)" }, { transform: "rotate(0deg)" }], { duration: 400, iterations: 4 });
       eyes.animate([{ opacity: 1 }, { opacity: 0.1 }, { opacity: 1 }], { duration: 300, iterations: 2 });
@@ -2111,7 +2112,7 @@ const houseFX = () => {
 
 
 const GG={el:null,b:null,taps:[],x:0,y:0,busy:false};
-const GGSAY=["tend, don't optimize.","boring is the goal.","one thing at a time.","the plot does not scale.","maintenance is care.","what is enough?","rest is also work.","i haunt the dotfiles.","close a tab. any tab.","write it down before it floats off.","save early, haunt often.","ghost found in shell. keeping it.","the net is vast. the plot is small.","boo. (softly)"];
+const GGSAY=wl('mantras',["tend, don't optimize.","boring is the goal.","one thing at a time.","the plot does not scale.","maintenance is care.","what is enough?","rest is also work.","haunting the dotfiles.","close a tab. any tab.","write it down before it floats off.","save early, haunt often.","ghost found in shell. keeping it.","the net is vast. the plot is small.","boo. (softly)"]);
 function ggSay(t,ms){const b=GG.b;if(!b)return;b.textContent=t;const r=GG.el.getBoundingClientRect(),w=Math.min(innerWidth*0.64,b.offsetWidth||200);
   let x=r.left+r.width/2-w/2;x=Math.max(10,Math.min(innerWidth-w-10,x));b.style.left=x+'px';b.style.top=Math.max(10,r.top-b.offsetHeight-12)+'px';b.classList.add('on');clearTimeout(GG.st);GG.st=setTimeout(()=>b.classList.remove('on'),ms||2600)}
 function ggPlace(x,y,save){const gw=GG.el.offsetWidth||48,gh=GG.el.offsetHeight||39;GG.x=Math.max(4,Math.min(innerWidth-gw-4,x));GG.y=Math.max(30,Math.min(innerHeight-gh-21,y));GG.el.style.transform=`translate(${GG.x}px,${GG.y}px)`;if(save&&!ghosty)store.set('ggPos',{x:GG.x,y:GG.y})}
@@ -2124,7 +2125,7 @@ function ggTantrum(){GG.busy=true;setTimeout(()=>snd('dive'),1400);ggEyes('happy
   setTimeout(()=>{ggEyes('mad');ggSay('>:( hey. that tickles. stop.',1500);nat.buzz()},1400);
   setTimeout(()=>{GG.b.classList.remove('on');GG.el.classList.add('drag');const pts=[];for(let i=0;i<6;i++)pts.push({transform:`translate(${(Math.random()*(innerWidth-52)).toFixed(0)}px,${(60+Math.random()*(innerHeight-160)).toFixed(0)}px) rotate(${(Math.random()*40-20).toFixed(0)}deg)`});
     const a=GG.el.animate([{transform:`translate(${GG.x}px,${GG.y}px)`},...pts,{transform:`translate(${GG.x}px,${GG.y}px)`}],{duration:1900,easing:'ease-in-out'});
-    a.onfinish=()=>{GG.el.classList.remove('drag');ggEyes();ggSay('…ok. i’m fine.',1800);GG.busy=false}},3000)}
+    a.onfinish=()=>{GG.el.classList.remove('drag');ggEyes();ggSay('…ok. all fine.',1800);GG.busy=false}},3000)}
 const MEART=["........xkkkkkkkkx........", ".......xkkkkkkkkkkx.......", "......xkkkkkkkkkkkkx......", "......xkkkkkkkkkkkkx......", "...xxxxrrrrrrrrrrrrxxxx...", "..xkkkkkkkkkkkkkkkkkkkkx..", "...xkkkkkkkkkkkkkkkkkkx...", "....xxxwggggwwggggwxxx....", ".....xwggewggggewggwx.....", ".....xwwgewgwwgewgwwx.....", ".....xwwggggwwggggwwx.....", ".....xwccwwwwwwwwccwx.....", ".....xwwwwwweewwwwwwx.....", ".....xwwwwwwwwwwwwwwx.....", "....xxsssoswwwwsosssxx....", "...xwwwwwowwwwwwowwwwwx...", "...xfffssossssssosssssx...", "...xfyfwpppwwwwwbwwwwwx...", "...xfffspypooooooossxx....", "....xxwlpppooooboowwx.....", ".....xsslolooooooossx.....", ".....xwwoloooooooowwx.....", ".....xssoooooooooossx.....", ".....xwwoooooooooowwx.....", ".....xwwoooooooooowwx.....", ".....xwwwwxooooxwwwwx.....", "......xwwx.xoox.xwwx......", ".......xx...xx...xx......."],MEPAL={"x": "222222", "k": "1b1b1d", "r": "b5654a", "w": "fffdf6", "g": "5a4a3a", "e": "222222", "c": "f0a9a0", "s": "2b2b2e", "o": "2e3f5c", "b": "e5c07b", "f": "ffffff", "p": "ee7fa0", "y": "e89a4a", "l": "5c7a68"};
 const BART=[".............xhhhxx.......","............xhHHhhhx......","...........xhHhhxhhx......","..........xhHhhhhxx.......",".........xhhHhhhhxxx......","........xhhHhhhhhhmmx.....",".......xhhhHhhhhmMMmx.....","....xxxxmmmmmmmmmMMmxxx...","...xhhHHHHhhhhhhhmmhhhhx..","....xxhhhhhhhhhhhhhhhxx...","......xrrrrfrrrfrrrrx.....","...b..xrrrffffffrfrrx.....","...b..xrrfewfffewfrrx.....","...b.xrrrfeefffeefrrx..M..","...b.xrrrcfffffffcrrrxMwM.","...b.xrRrfffeeffffrRrx.M..","...b..xrrrfffffffrrrx.....","...bxxxrxpppdmdpppxrx.....","..xffpxxpppdddddpppx......","...bxpppPppdddddppppx.....","...b.xpPppdddddddppppx....","..xbxxpPppdddddddppppx....",".xmmmxxxGgggggggggggx.....","xSsSsSx.xGgggggggggggx....","xsSsSsx..xxGGgggggggggx...","xsxsxsx....xxxGGgggggggx..",".x.x.x........xxxxGGggggx.","..................xxxxggx."],BPAL={"x":"241c2c","h":"2f6f6a","H":"479089","m":"e9a23b","M":"ffd36b","r":"8a4b2f","R":"b0673c","f":"ffe3c4","c":"f29c8f","e":"2a1e2e","w":"ffffff","p":"6b4a7a","P":"8a66a0","d":"e8d9b0","g":"fdf6e8","G":"cfc7e0","b":"7a5230","s":"e5c07b","S":"b98a45"};
 const GSET={"km":{"bg":"f5f2e8","card":"e3dece","ink":"222222","dim":"85826f","acc":"5c7a68","acc2":"9ab8a4","body":"fffdf6","shade":"dcd8c8","cheek":"f0a9a0","line":"222222","name":"nada","say":"ink on paper","hat":0},"bruja":{"bg":"1f2a3a","card":"2f3d4f","ink":"f6ead0","dim":"93a0a8","acc":"e9a23b","acc2":"ffd36b","body":"fdf6e8","shade":"cfc7e0","cheek":"f29c8f","line":"241c2c","name":"bruja","say":"brews marigold tea","hat":0},"boo":{"bg":"1d1a2b","card":"2e2943","ink":"f6ecd9","dim":"9088ab","acc":"f2b880","acc2":"ffd9b0","body":"fdf6e8","shade":"d5cce0","cheek":"f2a7a0","line":"14111f","name":"boo","say":"says boo, means hi","hat":0},"mochi":{"bg":"fbeae6","card":"f4d3d0","ink":"4c2f3f","dim":"a4808c","acc":"d9667f","acc2":"f39aa8","body":"ffffff","shade":"f0d9dc","cheek":"f7b0b5","line":"5a3a4a","name":"mochi","say":"soft and sweet","hat":1},"nopal":{"bg":"1c2a20","card":"2c4031","ink":"f0f0d0","dim":"8ca487","acc":"ee7fa0","acc2":"ffb3c6","body":"d2ecc0","shade":"9cc592","cheek":"f3a9a9","line":"101a13","name":"nopal","say":"prickly, never mean","hat":2},"mezcal":{"bg":"2a1b14","card":"432c20","ink":"fbe8c8","dim":"b08e6c","acc":"e89a4a","acc2":"f7c987","body":"ffe3b4","shade":"e0b27a","cheek":"ef9a78","line":"190f0a","name":"mezcal","say":"smoky little sip","hat":3},"papel":{"bg":"f5f2e8","card":"e3dece","ink":"222222","dim":"85826f","acc":"5c7a68","acc2":"9ab8a4","body":"ffffff","shade":"dcd8c8","cheek":"e8c0b0","line":"222222","name":"papel","say":"a ghost on paper","hat":4},"luna":{"bg":"101b30","card":"1e2e4c","ink":"e6efff","dim":"7f93b8","acc":"8fb4ff","acc2":"c4d8ff","body":"e3edff","shade":"a9bde2","cheek":"e9b0c8","line":"0a1120","name":"luna","say":"up past bedtime","hat":5},"mine":{"bg":"253122","card":"37462f","ink":"f5ecc2","dim":"a39d5c","acc":"eeb480","acc2":"f7d3b0","body":"f5ecc2","shade":"cfc48c","cheek":"eeb480","line":"151d13","name":"jardín","say":"green and peach","hat":3}};
@@ -2134,10 +2135,10 @@ const k=GSET[n]||GSET.boo,col=ch=>({o:k.line,e:k.line,m:k.line,k:k.line,b:k.body
 const gSvg=n=>{const a=gCells(n);return'<svg viewBox="0 0 '+a.w+" "+a.h+'" shape-rendering="crispEdges">'+a.c.map(p=>'<rect x="'+p[0]+'" y="'+p[1]+'" width="1.03" height="1.03" fill="'+p[2]+'"/>').join("")+"</svg>"};
 const meSvg=()=>`<div class="bob">${gSvg(store.get("outfit","km"))}</div>`;
 const OUTFITS=["km", "bruja", "boo", "mochi", "nopal", "mezcal", "papel", "luna", "mine"];
-const BOOSAY=['boo. it is your day.','shall we do nothing together?','put on a song?','go look at a cloud.','the list can wait.','mezcal o café?','you found me!','walk the dog with me.','one tiny poem, maybe.','i saved you the good chair.','cumbia? cumbia.'];
+const BOOSAY=wl('boo',['boo. it is your day.','shall we do nothing together?','put on a song?','go look at a cloud.','the list can wait.','mezcal o café?','found!','time to walk the dog.','one tiny poem, maybe.','the good chair is free.','cumbia? cumbia.']);
 let ghosty=!!store.get('ghosty',false);
 /* haunted top bar */
-const HBAR={lines:["i moved your semicolon.","that tab is older than me.","drink water. i can't.","the fridge hummed. that was me.","creak. free of charge.","save early, haunt often.","i read your drafts. lovely.","your dog saw me. we are cool.","mezcal is a spirit. so am i.","have you eaten? i forget how.","i alphabetised your dust.","it is cold where your thumb is."],witch:["my broom has opinions.","the kettle knows your name.","a marigold for your thoughts."]};
+const HBAR={lines:wl('says',["a semicolon moved.","that tab is ancient.","drink water. ghosts can't.","the fridge hummed. ghostly.","creak. free of charge.","save early, haunt often.","the drafts are lovely.","the dog saw a ghost. all cool.","mezcal is a spirit too.","time to eat something.","the dust is alphabetised.","it is cold where your thumb is."]),witch:["the broom has opinions.","the kettle knows your name.","a marigold for your thoughts."]};
 const gbLine=()=>{const l=HBAR.lines.concat(store.get('outfit','km')==='bruja'?HBAR.witch:[]);if(new Date().getDay()===5)l.push('friday. the veil is thin.');const hr=new Date().getHours();if(hr>=23||hr<5)l.push('you are up late. same.');return l[Math.random()*l.length|0]};
 const gbBoos=add=>{const d=new Date().toDateString(),v=store.get('boos',{d,n:0}),n=(v.d===d?v.n:0)+(add?1:0);if(add)store.set('boos',{d,n});return n};
 function gbVals(){const t=new Date(),hr=t.getHours(),st=nat.stats()||{},wd=t.getDay(),age=(t/1000-947182440)%2551443;
@@ -2160,7 +2161,7 @@ setInterval(()=>{const b=document.getElementById('gbar');if(!ghosty||!b||documen
   else if(r===1){m.classList.add('hide');setTimeout(()=>m.classList.remove('hide'),1600)}
   else if(r===2){const c=b.querySelectorAll('[data-k]'),x=c[Math.random()*c.length|0];x.classList.add('spooked');x.querySelector('span').textContent=['boo','BOO','~ooo~','hehe','psst'][Math.random()*5|0];setTimeout(()=>{x.classList.remove('spooked');gbPaint()},1400)}},4000);
 function paintGhosty(){const r=document.documentElement;r.classList.toggle('ghosty',ghosty);r.dataset.outfit=store.get('outfit','km');if(!document.getElementById('gghint')){const d=h('div','','tap to chat · hold for everything');d.id='gghint';document.body.append(d)};if(ghosty)gbMount()}
-function setGhosty(v){if(!!v===ghosty)return;ghosty=!!v;store.set('ghosty',ghosty);loadApps();emit('apps');if(ghosty&&mon.isOpen())mon.close();paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();if(ghosty){snd('boo');setTimeout(()=>ggSay('weekend shape. hold me for everything.',3600),300)}else{toast('back to work');rainLoop()}}
+function setGhosty(v){if(!!v===ghosty)return;ghosty=!!v;store.set('ghosty',ghosty);loadApps();emit('apps');if(ghosty&&mon.isOpen())mon.close();paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();if(ghosty){snd('boo');setTimeout(()=>ggSay('weekend shape. hold for everything.',3600),300)}else{toast('back to work');rainLoop()}}
 function setOutfit(n){store.set('outfit',n);paintGhosty();ggMount();emit('theme');if(TAB&&G&&G.setLock)setLock();setTimeout(()=>ggSay(GSET[n].name+'. '+GSET[n].say+'.',2600),200)}
 function outfit(){document.getElementById('gpick')?.remove();const o=h('div');o.id='gpick';o.append(h('h3','','who is haunting today?'));const l=h('div','gl'),cur=store.get('outfit','km');
   for(const n of OUTFITS){const k=GSET[n],bt=h('button');bt.type='button';bt.style.background='#'+k.card;bt.style.color='#'+k.ink;bt.setAttribute('aria-pressed',n===cur);bt.innerHTML=gSvg(n)+'<span>'+k.name+'</span><small>'+k.say+'</small>';bt.addEventListener('click',()=>{o.remove();setOutfit(n)});l.append(bt)}

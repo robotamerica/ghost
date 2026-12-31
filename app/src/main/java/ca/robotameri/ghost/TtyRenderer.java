@@ -33,7 +33,7 @@ class TtyRenderer {
     private Typeface face = Typeface.MONOSPACE;
 
     private int bg = 0xff0c110b, scr = 0xff1a2418, ink = 0xfff5ecc2, dim = 0xff8f8b5c, acc = 0xffeeb480, plate = 0xff8a8534, pin = 0xff1f2a1d;
-    private String user = "km.nada", host = "robotamerica", theme = "wada310", now = "", jot = "";
+    private String user = "boo", host = "ghost", theme = "wada310", now = "", jot = "";
     private final List<String> mantras = new ArrayList<>(), feeds = new ArrayList<>(), todo = new ArrayList<>();
 
     private static final class Line {
@@ -284,7 +284,7 @@ class TtyRenderer {
         p.setTextSize(fs);
         float lh = fs * 1.2f, x0 = L + fs * 0.7f, top = T + bar + fs * 1.2f;
         int maxLines = (int) ((B - 6 - top) / lh);
-        String prompt = "km@ghost:~$ ";
+        String prompt = "boo@ghost:~$ ";
         float pw = p.measureText(prompt);
         List<Line> show = new ArrayList<>(lines);
         boolean typing = stepIdx < steps.size() && phase == 0;
