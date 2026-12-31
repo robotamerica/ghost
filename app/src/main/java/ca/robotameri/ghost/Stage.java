@@ -246,7 +246,7 @@ public final class Stage extends Binder {
                 if (line.startsWith("Display #")) here = line.startsWith(head);
                 if (!here) continue;
                 Matcher m = TASK.matcher(line);
-                if (m.find() && !m.group(2).startsWith(APP)) out.add(new String[]{m.group(1), m.group(2)});
+                if (m.find() && (!m.group(2).startsWith(APP) || m.group(2).endsWith(".words"))) out.add(new String[]{m.group(1), m.group(2)});
             }
         }
         p.waitFor();

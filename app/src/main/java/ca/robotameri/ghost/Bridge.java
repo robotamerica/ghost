@@ -92,6 +92,7 @@ public class Bridge {
             Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
             List<ResolveInfo> list = pm.queryIntentActivities(i, 0);
             String self = act.getPackageName();
+            out.put(new JSONObject().put("label", "ghost words").put("pkg", "ghost:words"));
             for (ResolveInfo r : list) {
                 String pkg = r.activityInfo.packageName;
                 if (pkg.equals(self)) continue;
@@ -188,6 +189,7 @@ public class Bridge {
     }
 
     private Intent intentFor(String pkg) {
+        if ("ghost:words".equals(pkg)) return new Intent(act, WordsActivity.class);
         String site = "ghost:slack".equals(pkg) ? "https://app.slack.com/client"
                 : "ghost:gmail".equals(pkg) ? "https://mail.google.com/mail/u/0/"
                 : "ghost:docs".equals(pkg) ? "https://docs.google.com/document/u/0/" : null;

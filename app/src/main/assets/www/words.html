@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ghost words</title>
+<style>
+:root{--bg:#0c110b;--ink:#f5ecc2;--dim:#8f8b5c;--acc:#eeb480;--edge:#3f3d17}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.6 ui-monospace,monospace;padding:12px;gap:10px}
+header{display:flex;justify-content:space-between;color:var(--dim)}
+header b{color:var(--acc);font-weight:400}
+nav{display:flex;flex-wrap:wrap;gap:6px}
+button{background:none;border:1px solid var(--edge);color:var(--ink);font:inherit;padding:4px 10px}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--bg)}
+p{color:var(--dim);font-size:14px}
+textarea{flex:1;width:100%;resize:none;background:none;border:1px solid var(--edge);color:var(--ink);font:inherit;padding:10px;outline:none}
+textarea:focus{border-color:var(--acc)}
+</style>
+</head>
+<body>
+<header><b>ghost words</b><span id="state"></span></header>
+<nav id="tabs"></nav>
+<p id="hint"></p>
+<textarea id="box" spellcheck="false" autocapitalize="off"></textarea>
+<script>
+const HINTS={bar:'the top bar',says:'ghost one-liners',boo:'ghosty mode greetings',jokes:'after knock knock',chat:'chat lines',mantras:'mantras',swap:'any other label:  old = new'};
+const box=document.getElementById('box'),state=document.getElementById('state'),tabs=document.getElementById('tabs');
+let cur='says',dirty=false,timer=0;
+const parse=t=>{const o=new Map();let k=null;for(const l of String(t||'').split('\n')){const h=l.match(/^#+\s+(\S+)\s*$/);if(h){k=h[1].toLowerCase();o.set(k,[])}else if(k)o.get(k).push(l)}return o};
+const clean=a=>a.join('\n').replace(/^\n+|\s+$/g,'');
+const build=o=>[...o].map(([k,a])=>'# '+k+'\n'+(clean(a)?clean(a)+'\n':'')).join('\n');
+function load(){if(dirty)return;const v=clean(parse(words.read()).get(cur)||[]);if(v!==box.value)box.value=v}
+function flush(){clearTimeout(timer);if(!dirty)return;const o=parse(words.read());o.set(cur,box.value.split('\n'));if(words.write(build(o))){dirty=false;state.textContent='saved'}else state.textContent='not saved'}
+function show(k){flush();if(dirty)return;cur=k;for(const b of tabs.children)b.setAttribute('aria-pressed',b.textContent===k);document.getElementById('hint').textContent=HINTS[k];box.value='';load();state.textContent=''}
+for(const k in HINTS){const b=document.createElement('button');b.type='button';b.textContent=k;b.onclick=()=>show(k);tabs.append(b)}
+box.addEventListener('input',()=>{dirty=true;state.textContent='…';clearTimeout(timer);timer=setTimeout(flush,700)});
+setInterval(()=>{if(!document.hidden)load()},3000);
+show('says');
+</script>
+</body>
+</html>

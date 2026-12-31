@@ -1,5 +1,5 @@
 (()=>{
-const FILE='notes/ghost-words.md',R={},G=window.ghost;
+const FILE='words.md',R={},G=window.ghost;
 let text=null,W={};
 const parse=t=>{const o={};let k=null;for(const raw of String(t||'').split('\n')){const h=raw.match(/^#+\s+(\S+)\s*$/);if(h){k=h[1].toLowerCase();o[k]=[];continue}const l=raw.replace(/^\s*-\s+/,'').trim();if(k&&l)o[k].push(l)}return o};
 const fill=n=>{const r=R[n],v=W[n];r.arr.splice(0,r.arr.length,...(v&&v.length?v:r.def))};

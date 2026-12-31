@@ -508,7 +508,7 @@ function remember(pkg,side){
 let lastSite='';
 function launch(pkg,side){
   close();soon();
-  if(!pkg.startsWith('ghost:')){if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.');return}
+  if(!pkg.startsWith('ghost:')||pkg==='ghost:words'){if(open_({pkg,side}))remember(pkg,side);else say('that one would not open.');return}
   if(!apps.length)loadApps();
   const fx=apps.find(a=>a.label==='firefox')||{pkg:'org.mozilla.firefox'};
   if(open_({pkg:lastSite===pkg?fx.pkg:pkg,side})){lastSite=pkg;remember(fx.pkg,side)}else say('firefox would not open.');
